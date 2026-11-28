@@ -18,11 +18,13 @@ const baseProfile: MemberProfile = {
   cardRequestedAt: "2026-01-10T00:00:00.000Z",
   cardApprovedAt: "2026-01-11T00:00:00.000Z",
   cardExpiresAt: "2099-12-21T00:00:00.000Z",
-  cardRenewalStatus: "none",
+  cardRenewalStatus: null,
   cardRenewalRequestedAt: null,
   cardRejectedAt: null,
   cardRejectedReason: null,
   isExternal: false,
+  createdAt: "2026-01-01T00:00:00.000Z",
+  updatedAt: "2026-01-01T00:00:00.000Z",
   user: {
     id: "user-1",
     name: "Rizqi Noor Fauzan",
@@ -83,7 +85,7 @@ describe("MemberCard", () => {
         profile={{
           ...baseProfile,
           cardStatus: "expired",
-          cardRenewalStatus: "none"
+          cardRenewalStatus: null
         }}
         onRequestRenewal={onRequestRenewal}
       />
