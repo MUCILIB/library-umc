@@ -82,6 +82,7 @@ vi.mock("@/components/ui/select", () => {
 
   function Select({ value, onValueChange, disabled, children, ...props }: any) {
     let triggerProps: Record<string, any> = {};
+    let triggerRef: any = undefined;
     let contentChildren: React.ReactNode = null;
 
     function traverse(nodes: React.ReactNode) {
@@ -89,6 +90,7 @@ vi.mock("@/components/ui/select", () => {
         if (!React.isValidElement(child)) return;
         if (child.type === SelectTrigger) {
           triggerProps = (child.props as any) || {};
+          triggerRef = triggerProps.ref ?? (child as any).ref;
         } else if (child.type === SelectContent) {
           contentChildren = (child.props as any)?.children;
         } else if (child.props && (child.props as any).children) {
@@ -102,6 +104,7 @@ vi.mock("@/components/ui/select", () => {
     return React.createElement(
       "select",
       {
+        ref: triggerRef,
         id: triggerProps.id,
         "aria-label": triggerProps["aria-label"],
         className: triggerProps.className,
