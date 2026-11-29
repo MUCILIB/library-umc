@@ -23,6 +23,8 @@ import {
   sanitizePlainTextNote,
   validateLoanDatesWindow,
 } from "../validation/loan.validation";
+import { evidenceStorageService } from "../../repository/service/storage.service";
+import { buildEvidenceSignatureFilename } from "../../../utils/filename";
 
 const notificationService = new NotificationService();
 
@@ -872,13 +874,18 @@ export class LoanService {
     adminId: string,
     payload?: string | { condition?: string; staffName?: string; signature?: string; notes?: string }
   ) {
-    const options = typeof payload === "string" ? { condition: payload } : (payload || {});
+    const options: {
+      condition?: string;
+      staffName?: string;
+      signature?: string;
+      notes?: string;
+    } = typeof payload === "string" ? { condition: payload } : (payload || {});
     const condition = options.condition || "good";
     const staffName = options.staffName || "Petugas Perpustakaan";
-    const signature = options.signature || null;
     const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
     const randomSuffix = Math.floor(1000 + Math.random() * 9000);
     const receiptNo = `BA-RET-${dateStr}-${randomSuffix}`;
+    const signature = await this.persistReturnSignatureEvidence(options.signature, receiptNo);
 
     const txResult = await db.transaction(async (tx) => {
       // Find the loan
@@ -1027,10 +1034,10 @@ export class LoanService {
   ) {
     const condition = payload?.condition || "good";
     const staffName = payload?.staffName || "Petugas Perpustakaan";
-    const signature = payload?.signature || null;
     const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
     const randomSuffix = Math.floor(1000 + Math.random() * 9000);
     const receiptNo = `BA-RET-${dateStr}-${randomSuffix}`;
+    const signature = await this.persistReturnSignatureEvidence(payload?.signature, receiptNo);
 
     const txResult = await db.transaction(async (tx) => {
       // Verify super_admin
@@ -1655,11 +1662,10 @@ export class LoanService {
     doc.text(`Cirebon, ${loan.returnDate || new Date().toISOString().split("T")[0]}`, 360, signY);
     doc.text("Petugas Penerima Perpustakaan,", 360, signY + 12);
 
-    if (loan.returnStaffSignature && loan.returnStaffSignature.startsWith("data:image")) {
+    const signatureEvidence = await this.readSignatureEvidenceBuffer(loan.returnStaffSignature);
+    if (signatureEvidence) {
       try {
-        const base64Data = loan.returnStaffSignature.split(",")[1];
-        const imgBuffer = Buffer.from(base64Data, "base64");
-        doc.image(imgBuffer, 360, signY + 25, { width: 90, height: 35 });
+        doc.image(signatureEvidence.buffer, 360, signY + 25, { width: 90, height: 35 });
       } catch {
         doc.text("[ Tanda Tangan Digital ]", 360, signY + 35);
       }
@@ -1678,5 +1684,66 @@ export class LoanService {
       .text(loan.returnDate || "", 235, signY + 46, { width: 100, align: "center" });
 
     doc.end();
+  }
+
+  private async persistReturnSignatureEvidence(
+    rawSignature: string | null | undefined,
+    receiptNo: string
+  ): Promise<string | null> {
+    if (!rawSignature || !rawSignature.trim()) return null;
+    const trimmed = rawSignature.trim();
+    if (!trimmed.startsWith("data:image")) {
+      return trimmed;
+    }
+
+    const commaIndex = trimmed.indexOf(",");
+    if (commaIndex === -1) return null;
+
+    const header = trimmed.slice(0, commaIndex);
+    const base64Body = trimmed.slice(commaIndex + 1).trim();
+    if (!base64Body) return null;
+
+    const mimeMatch = header.match(/^data:(image\/[a-z0-9.+-]+);base64$/i);
+    const contentType = mimeMatch?.[1] || "image/png";
+    const buffer = Buffer.from(base64Body, "base64");
+    if (buffer.length === 0) return null;
+
+    const filename = buildEvidenceSignatureFilename(receiptNo);
+    await evidenceStorageService.save(filename, buffer, contentType);
+    return evidenceStorageService.resolveKey(filename);
+  }
+
+  async readSignatureEvidenceBuffer(
+    signature?: string | null
+  ): Promise<{ buffer: Buffer; contentType: string } | null> {
+    if (!signature || !signature.trim()) return null;
+    const trimmed = signature.trim();
+
+    if (trimmed.startsWith("data:image")) {
+      const commaIndex = trimmed.indexOf(",");
+      if (commaIndex === -1) return null;
+      const header = trimmed.slice(0, commaIndex);
+      const base64Body = trimmed.slice(commaIndex + 1).trim();
+      if (!base64Body) return null;
+      const mimeMatch = header.match(/^data:(image\/[a-z0-9.+-]+);base64$/i);
+      const contentType = mimeMatch?.[1] || "image/png";
+      return {
+        buffer: Buffer.from(base64Body, "base64"),
+        contentType,
+      };
+    }
+
+    try {
+      const buffer = await evidenceStorageService.read(trimmed);
+      const lower = trimmed.toLowerCase();
+      const contentType = lower.endsWith(".jpg") || lower.endsWith(".jpeg")
+        ? "image/jpeg"
+        : lower.endsWith(".webp")
+          ? "image/webp"
+          : "image/png";
+      return { buffer, contentType };
+    } catch {
+      return null;
+    }
   }
 }

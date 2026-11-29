@@ -52,6 +52,19 @@ vi.mock("../../reservation/service/reservation.service", () => ({
   },
 }));
 
+const { saveEvidenceMock, readEvidenceMock } = vi.hoisted(() => ({
+  saveEvidenceMock: vi.fn().mockImplementation(async (filename: string) => `evidence/${filename}`),
+  readEvidenceMock: vi.fn().mockResolvedValue(Buffer.from("png-bytes")),
+}));
+
+vi.mock("../../repository/service/storage.service", () => ({
+  evidenceStorageService: {
+    save: saveEvidenceMock,
+    read: readEvidenceMock,
+    resolveKey: (filename: string) => `evidence/${filename}`,
+  },
+}));
+
 function mockSelectCounts(counts: number[]) {
   counts.forEach((count) => {
     (db.select as any).mockReturnValueOnce({
@@ -455,7 +468,33 @@ describe("LoanService Unit Tests", () => {
       expect(updatedLoanData.returnStaffName).toBe("Roni");
       expect(updatedLoanData.returnCondition).toBe("good");
       expect(updatedLoanData.returnReceiptNo).toMatch(/^BA-RET-/);
-      expect(updatedLoanData.returnStaffSignature).toBe("data:image/png;base64,sampleSignature");
+      expect(saveEvidenceMock).toHaveBeenCalledWith(
+        expect.stringMatching(/^ttd_ba-ret-.*_\d{8}-\d{6}\.png$/),
+        expect.any(Buffer),
+        "image/png"
+      );
+      expect(updatedLoanData.returnStaffSignature).toMatch(
+        /^evidence\/ttd_ba-ret-.*_\d{8}-\d{6}\.png$/
+      );
+    });
+
+    it("mendukung membaca signature lama berformat base64 data URI maupun key S3 evidence", async () => {
+      const legacy = await loanService.readSignatureEvidenceBuffer(
+        "data:image/png;base64,aGVsbG8="
+      );
+      expect(legacy).not.toBeNull();
+      expect(legacy?.contentType).toBe("image/png");
+      expect(legacy?.buffer.toString()).toBe("hello");
+
+      readEvidenceMock.mockResolvedValueOnce(Buffer.from("s3-png-binary"));
+      const archived = await loanService.readSignatureEvidenceBuffer(
+        "evidence/ttd_ba-ret-20261129-1234_20261129-111500.png"
+      );
+      expect(readEvidenceMock).toHaveBeenCalledWith(
+        "evidence/ttd_ba-ret-20261129-1234_20261129-111500.png"
+      );
+      expect(archived?.contentType).toBe("image/png");
+      expect(archived?.buffer.toString()).toBe("s3-png-binary");
     });
   });
 

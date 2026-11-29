@@ -63,6 +63,18 @@ app.get("/loans", (req, res) => {
   loanController.getAllLoans(req, res, (() => undefined) as any);
 });
 
+app.get("/loans/:loanId/return-receipt", (req, res) => {
+  (req as any).user = { id: "user-student-1", role: "student" };
+  loanController.downloadReturnReceiptPdf(req, res, (() => undefined) as any);
+});
+
+app.get("/loans/:loanId/return-signature", (req, res) => {
+  const role = (req.headers["x-test-role"] as string) || "student";
+  const userId = (req.headers["x-test-user"] as string) || "user-student-1";
+  (req as any).user = { id: userId, role };
+  loanController.getReturnSignatureEvidence(req, res, (() => undefined) as any);
+});
+
 // Route untuk simulasi request tanpa role admin (untuk test Forbidden)
 app.post("/loans/:requestId/approve-noadmin", (req, res) => {
   (req as any).user = { id: "student-1", role: "student" }; // role salah!
@@ -402,6 +414,57 @@ describe("LoanController Unit Tests", () => {
 
       expect(response.status).toBe(400);
       expect(response.body.message).toContain("status pending");
+    });
+  });
+
+  // ==========================================================
+  // GET /loans/:loanId/return-receipt & /return-signature
+  // ==========================================================
+  describe("Return Receipt & Signature Evidence (Ticket 4)", () => {
+    it("downloadReturnReceiptPdf sets Content-Disposition resi_pengembalian_<no-resi>_<nim>.pdf", async () => {
+      vi.spyOn(LoanService.prototype, "getLoanById").mockResolvedValueOnce({
+        id: "loan-uuid-1234",
+        returnReceiptNo: "BA-RET-20261129-9001",
+        member: { nimNidn: "230511088" },
+      } as any);
+      vi.spyOn(LoanService.prototype, "generateReturnReceiptPdf").mockImplementationOnce(
+        async (_loanId, res) => {
+          res.end(Buffer.from("%PDF-1.4"));
+        }
+      );
+
+      const response = await request(app).get("/loans/loan-uuid-1234/return-receipt");
+      expect(response.status).toBe(200);
+      expect(response.headers["content-disposition"]).toBe(
+        'attachment; filename="resi_pengembalian_ba-ret-20261129-9001_230511088.pdf"'
+      );
+    });
+
+    it("getReturnSignatureEvidence streams image for loan owner and denies unrelated student", async () => {
+      vi.spyOn(LoanService.prototype, "getLoanById").mockResolvedValueOnce({
+        id: "loan-sig-1",
+        returnStaffSignature: "evidence/ttd_ba-ret-20261129-9001_20261129-111500.png",
+        member: { userId: "user-student-1" },
+      } as any);
+      vi.spyOn(LoanService.prototype, "readSignatureEvidenceBuffer").mockResolvedValueOnce({
+        buffer: Buffer.from("png-binary"),
+        contentType: "image/png",
+      });
+
+      const okRes = await request(app).get("/loans/loan-sig-1/return-signature");
+      expect(okRes.status).toBe(200);
+      expect(okRes.headers["content-type"]).toContain("image/png");
+
+      vi.spyOn(LoanService.prototype, "getLoanById").mockResolvedValueOnce({
+        id: "loan-sig-1",
+        returnStaffSignature: "evidence/ttd_ba-ret-20261129-9001_20261129-111500.png",
+        member: { userId: "user-student-1" },
+      } as any);
+      const forbiddenRes = await request(app)
+        .get("/loans/loan-sig-1/return-signature")
+        .set("x-test-user", "user-other")
+        .set("x-test-role", "student");
+      expect(forbiddenRes.status).toBe(403);
     });
   });
 });

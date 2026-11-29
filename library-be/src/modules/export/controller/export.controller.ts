@@ -1,6 +1,24 @@
 import { type Request, type Response, type NextFunction } from "express";
 import { exportService, type ExportFilter } from "../service/export.service";
 import { BadRequestError } from "../../../exceptions/AppError";
+import { buildExportFilename } from "../../../utils/filename";
+
+function buildCatalogScopeParts(filter: ExportFilter): string[] {
+  const scopeParts: string[] = [];
+  if (filter.exportStatus === "unexported") scopeParts.push("belum-export");
+  else if (filter.exportStatus === "exported") scopeParts.push("sudah-export");
+  if (filter.facultyId) scopeParts.push(`fak-${filter.facultyId}`);
+  if (filter.studyProgramId) scopeParts.push(`prodi-${filter.studyProgramId}`);
+  if (filter.status) scopeParts.push(filter.status);
+  return scopeParts;
+}
+
+function sendCsvDownload(res: Response, csv: string, filename: string) {
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+  res.send(csv);
+}
 
 function parseFilter(query: Request["query"]): ExportFilter {
   if (query.format !== undefined && query.format !== "library" && query.format !== "slims") {
@@ -45,10 +63,13 @@ export class ExportController {
     try {
       const filter = parseFilter(req.query);
       const csv = await exportService.exportBibliographies(filter);
-      res.setHeader("Content-Type", "text/csv; charset=utf-8");
-      res.setHeader("Content-Disposition", 'attachment; filename="bibliographies_export.csv"');
-      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
-      res.send(csv);
+      const filename = buildExportFilename({
+        module: "bibliografi",
+        format: filter.format || "library",
+        scopeParts: buildCatalogScopeParts(filter),
+        ext: "csv",
+      });
+      sendCsvDownload(res, csv, filename);
     } catch (error) { next(error); }
   }
 
@@ -63,10 +84,13 @@ export class ExportController {
     try {
       const filter = parseFilter(req.query);
       const csv = await exportService.exportItems(filter);
-      res.setHeader("Content-Type", "text/csv; charset=utf-8");
-      res.setHeader("Content-Disposition", 'attachment; filename="items_export.csv"');
-      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
-      res.send(csv);
+      const filename = buildExportFilename({
+        module: "item",
+        format: filter.format || "library",
+        scopeParts: buildCatalogScopeParts(filter),
+        ext: "csv",
+      });
+      sendCsvDownload(res, csv, filename);
     } catch (error) { next(error); }
   }
 
@@ -80,9 +104,13 @@ export class ExportController {
         major: major || studyProgram,
         search,
       });
-      res.setHeader("Content-Type", "text/csv; charset=utf-8");
-      res.setHeader("Content-Disposition", 'attachment; filename="guests_export.csv"');
-      res.send(csv);
+      const filename = buildExportFilename({
+        module: "kunjungan",
+        format: "csv",
+        scopeParts: [faculty, major || studyProgram],
+        ext: "csv",
+      });
+      sendCsvDownload(res, csv, filename);
     } catch (error) { next(error); }
   }
 
@@ -101,9 +129,13 @@ export class ExportController {
         facultyId: isNaN(facultyId!) ? undefined : facultyId,
         delimiter: delimiter === "," ? "," : ";",
       });
-      res.setHeader("Content-Type", "text/csv; charset=utf-8");
-      res.setHeader("Content-Disposition", 'attachment; filename="loans_export.csv"');
-      res.send(csv);
+      const filename = buildExportFilename({
+        module: "peminjaman",
+        format: "csv",
+        scopeParts: [status && status !== "all" ? status : undefined, faculty],
+        ext: "csv",
+      });
+      sendCsvDownload(res, csv, filename);
     } catch (error) { next(error); }
   }
 
@@ -116,9 +148,13 @@ export class ExportController {
         banned: banned === "true" ? true : banned === "false" ? false : undefined,
         search,
       });
-      res.setHeader("Content-Type", "text/csv; charset=utf-8");
-      res.setHeader("Content-Disposition", 'attachment; filename="users_export.csv"');
-      res.send(csv);
+      const filename = buildExportFilename({
+        module: "pengguna",
+        format: "csv",
+        scopeParts: [role && role !== "all" ? role : undefined, faculty],
+        ext: "csv",
+      });
+      sendCsvDownload(res, csv, filename);
     } catch (error) { next(error); }
   }
 }

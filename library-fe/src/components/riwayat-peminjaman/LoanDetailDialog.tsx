@@ -15,6 +15,8 @@ import {
   Printer,
 } from "lucide-react";
 import loanService, { type Loan as LoanData } from "@/services/loanService";
+import SignatureImage from "@/components/common/SignatureImage";
+import { resolveReturnSignatureUrl } from "@/utils/imageUrl";
 import {
   Dialog,
   DialogContent,
@@ -264,12 +266,12 @@ export function LoanDetailDialog({
                 </div>
               </div>
 
-              {loan.returnStaffSignature && (
+              {resolveReturnSignatureUrl(loan.id, loan.returnStaffSignature) && (
                 <div className="pt-2 border-t border-emerald-200/60 dark:border-emerald-800/60 flex items-center justify-between">
                   <div>
                     <span className="text-[10px] text-muted-foreground block">Tanda Tangan Petugas:</span>
-                    <img
-                      src={loan.returnStaffSignature}
+                    <SignatureImage
+                      src={resolveReturnSignatureUrl(loan.id, loan.returnStaffSignature)}
                       alt="Tanda Tangan Petugas"
                       className="h-10 object-contain mt-1 bg-white/80 dark:bg-slate-900/80 rounded border p-1"
                     />

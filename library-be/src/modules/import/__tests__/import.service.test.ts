@@ -207,6 +207,20 @@ describe("ImportService", () => {
       expect(unknownTpl).toBeNull();
     });
 
+    it("should maintain 100% column parity between export headers and import bibliography/item templates", async () => {
+      const { BIBLIO_HEADERS, ITEM_HEADERS } = await import("../../export/service/export.service");
+
+      const bibTpl = importService.getTemplate("bibliographies");
+      expect(bibTpl?.filename).toBe("template_bibliographies.csv");
+      const bibHeaders = bibTpl!.csv.replace(/^\uFEFF/, "").split("\n")[0].split(";");
+      expect(bibHeaders).toEqual(BIBLIO_HEADERS);
+
+      const itemTpl = importService.getTemplate("items");
+      expect(itemTpl?.filename).toBe("template_items.csv");
+      const itemHeaders = itemTpl!.csv.replace(/^\uFEFF/, "").split("\n")[0].split(";");
+      expect(itemHeaders).toEqual(ITEM_HEADERS);
+    });
+
     it("should import guests successfully and validate per row", async () => {
       const { db } = await import("../../../db");
       (db.insert as any).mockReturnValue({

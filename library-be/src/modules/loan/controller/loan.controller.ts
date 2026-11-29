@@ -16,6 +16,7 @@ import auditService from "../../audit/service/audit.service";
 import { db } from "../../../db";
 import { members } from "../../../db/schema";
 import { eq, and, isNull } from "drizzle-orm";
+import { buildReceiptPdfFilename } from "../../../utils/filename";
 
 const loanService = new LoanService();
 const memberService = new MemberService();
@@ -365,15 +366,20 @@ export class LoanController {
     try {
       const loanId = String(req.params.loanId || "");
       const loan = await loanService.getLoanById(loanId);
-      const rawRef = loan?.returnReceiptNo || `BA-RET-${loanId.slice(0, 8).toUpperCase()}`;
-      const safeRef = rawRef
-        .toLowerCase()
-        .replace(/[^a-z0-9-_]+/g, "-")
-        .replace(/^-+|-+$/g, "");
-      const filename = `berita-acara-pengembalian_${safeRef}.pdf`;
+      const receiptNo = loan?.returnReceiptNo || `BA-RET-${loanId.slice(0, 8).toUpperCase()}`;
+      const memberCode =
+        (loan?.member as any)?.nimNidn ||
+        (loan?.member as any)?.cardNumber ||
+        loanId.slice(0, 8);
+      const filename = buildReceiptPdfFilename({
+        type: "pengembalian",
+        receiptNo,
+        memberCode,
+      });
 
       res.setHeader("Content-Type", "application/pdf");
       res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
 
       void auditService.createLog({
         userId: req.user?.id,
@@ -386,6 +392,41 @@ export class LoanController {
       });
 
       await loanService.generateReturnReceiptPdf(loanId, res);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * GET /loans/:loanId/return-signature — Ambil gambar tanda tangan bukti pengembalian
+   */
+  async getReturnSignatureEvidence(req: Request, res: Response, next: NextFunction) {
+    try {
+      if (!req.user?.id) {
+        return sendError(res, "Tidak terautentikasi", 401);
+      }
+
+      const loanId = String(req.params.loanId || "");
+      const loan = await loanService.getLoanById(loanId);
+      if (!loan) {
+        return sendError(res, "Data peminjaman tidak ditemukan", 404);
+      }
+
+      const isPrivileged = ["super_admin", "staff"].includes(req.user.role || "");
+      const isOwner = (loan.member as any)?.userId === req.user.id;
+      if (!isPrivileged && !isOwner) {
+        return sendError(res, "Anda tidak berhak mengakses bukti tanda tangan ini", 403);
+      }
+
+      const evidence = await loanService.readSignatureEvidenceBuffer(loan.returnStaffSignature);
+      if (!evidence) {
+        return sendError(res, "Bukti tanda tangan pengembalian tidak ditemukan", 404);
+      }
+
+      res.setHeader("Content-Type", evidence.contentType);
+      res.setHeader("Cache-Control", "private, max-age=300");
+      res.setHeader("Content-Length", evidence.buffer.length);
+      return res.end(evidence.buffer);
     } catch (error) {
       next(error);
     }

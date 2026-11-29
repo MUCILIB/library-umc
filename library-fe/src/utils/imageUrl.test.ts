@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { isValidImageUrl, resolveCoverUrl } from "./imageUrl";
+import {
+  isValidImageUrl,
+  resolveCoverUrl,
+  resolveReturnSignatureUrl,
+  isRenderableSignatureSrc,
+} from "./imageUrl";
 import { API_BASE_URL } from "./api-config";
 
 describe("imageUrl utilities", () => {
@@ -67,6 +72,19 @@ describe("imageUrl utilities", () => {
     it("should resolve public /covers/ static paths as clean relative paths", () => {
       expect(resolveCoverUrl("/covers/clean-code.jpg")).toBe("/covers/clean-code.jpg");
       expect(resolveCoverUrl("covers/clean-code.jpg")).toBe("/covers/clean-code.jpg");
+    });
+  });
+
+  describe("resolveReturnSignatureUrl", () => {
+    it("keeps legacy data URI signatures and resolves S3 evidence keys to loan signature endpoint", () => {
+      const legacy = "data:image/png;base64,mock";
+      expect(resolveReturnSignatureUrl("loan-1", legacy)).toBe(legacy);
+      expect(isRenderableSignatureSrc(legacy)).toBe(true);
+
+      const s3Key = "evidence/ttd_ba-ret-20261129-001_20261129-111500.png";
+      const resolved = resolveReturnSignatureUrl("loan-1", s3Key);
+      expect(resolved).toBe(`${API_BASE_URL}/api/loans/loan-1/return-signature`);
+      expect(isRenderableSignatureSrc(resolved)).toBe(true);
     });
   });
 });

@@ -36,3 +36,15 @@ it("rejects invalid exportStatus query param", async () => {
  expect(res.status).toBe(400);
  expect(exportService.exportBibliographies).not.toHaveBeenCalled();
 });
+it("sets standardized Content-Disposition filename with module, format, scope, and WIB timestamp", async () => {
+ const res = await request(app).get("/items?format=library&exportStatus=unexported&facultyId=2");
+ expect(res.status).toBe(200);
+ expect(res.headers["content-disposition"]).toMatch(
+  /^attachment; filename="item_library_belum-export-fak-2_\d{8}-\d{6}\.csv"$/
+ );
+ const resDefault = await request(app).get("/bibliographies?format=slims");
+ expect(resDefault.status).toBe(200);
+ expect(resDefault.headers["content-disposition"]).toMatch(
+  /^attachment; filename="bibliografi_slims_semua_\d{8}-\d{6}\.csv"$/
+ );
+});

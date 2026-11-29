@@ -10,8 +10,9 @@ import { eq, and, isNull, isNotNull, asc, desc, inArray, ilike, gte, lte, or, sq
 import PDFDocument from "pdfkit";
 import { Response } from "express";
 import { ensurePdfSpace, renderPdfTable } from "../../../utils/pdf-table";
+import { buildExportFilename } from "../../../utils/filename";
 
-const BIBLIO_HEADERS = [
+export const BIBLIO_HEADERS = [
   "title", "gmd_name", "edition", "isbn", "issn", "isbn_issn", "publisher_name",
   "publish_year", "collation", "series_title", "call_number",
   "language_name", "place_name", "classification", "notes", "image",
@@ -19,7 +20,7 @@ const BIBLIO_HEADERS = [
   "faculty_name", "study_program_name"
 ];
 
-const ITEM_HEADERS = [
+export const ITEM_HEADERS = [
   "item_code", "call_number", "coll_type_name", "inventory_code",
   "received_date", "supplier_name", "order_no", "location_name",
   "order_date", "item_status_name", "site", "source", "invoice",
@@ -575,24 +576,23 @@ export class ExportService {
       if (sp) prodiLabel = sp.name;
     }
 
-    const now = new Date();
-    const datePrefix = `${String(now.getDate()).padStart(2, "0")}-${String(now.getMonth() + 1).padStart(2, "0")}-${now.getFullYear()}`;
-    const slugify = (val: string) =>
-      val
-        .toLowerCase()
-        .normalize("NFKD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-+|-+$/g, "");
-    const scopeSlug = filter.studyProgramId
-      ? `prodi-${slugify(prodiLabel)}`
-      : filter.facultyId
-        ? slugify(facultyLabel)
-        : "semua-fakultas";
-    const pdfFilename = `katalog-koleksi-umc_${datePrefix}_${scopeSlug}.pdf`;
+    const scopeParts: string[] = [];
+    if (filter.exportStatus === "unexported") scopeParts.push("belum-export");
+    else if (filter.exportStatus === "exported") scopeParts.push("sudah-export");
+    if (filter.studyProgramId) scopeParts.push(`prodi-${prodiLabel}`);
+    else if (filter.facultyId) scopeParts.push(facultyLabel);
+    if (filter.status) scopeParts.push(filter.status);
+
+    const pdfFilename = buildExportFilename({
+      module: "bibliografi",
+      format: "pdf",
+      scopeParts,
+      ext: "pdf",
+    });
 
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="${pdfFilename}"`);
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
 
     const matchingIds = await getFilteredBibliographyIds(filter);
     if (matchingIds !== null && matchingIds.length === 0) {

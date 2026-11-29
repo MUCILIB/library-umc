@@ -1,6 +1,7 @@
-import React from "react";
+import React, { useState } from "react";
 import { Printer, FileDown, ShieldCheck } from "lucide-react";
 import Modal from "@/components/ui/modal";
+import SignatureImage from "@/components/common/SignatureImage";
 import type { Loan } from "@/services/loanService";
 import {
   type ReturnReceiptData,
@@ -9,6 +10,7 @@ import {
   formatReceiptDateTime,
   getConditionLabel,
 } from "@/utils/printReceipt";
+import { isRenderableSignatureSrc, resolveReturnSignatureUrl } from "@/utils/imageUrl";
 
 export function extractReceiptDataFromLoan(
   loan: Loan,
@@ -94,10 +96,11 @@ export function extractReceiptDataFromLoan(
     loan.returnCondition ||
     "good";
 
-  const signature =
+  const rawSignature =
     overrides?.signature !== undefined
       ? overrides.signature
       : loan.returnStaffSignature || null;
+  const signature = resolveReturnSignatureUrl(loan.id, rawSignature);
 
   const notes =
     overrides?.notes !== undefined
@@ -137,9 +140,14 @@ export function extractReceiptDataFromLoan(
 export interface ReturnReceiptCardProps {
   data: ReturnReceiptData;
   className?: string;
+  onResolvedSignatureDataUrl?: (dataUrl: string) => void;
 }
 
-export const ReturnReceiptCard: React.FC<ReturnReceiptCardProps> = ({ data, className = "" }) => {
+export const ReturnReceiptCard: React.FC<ReturnReceiptCardProps> = ({
+  data,
+  className = "",
+  onResolvedSignatureDataUrl,
+}) => {
   const formattedLoanDate = formatReceiptDate(data.loanDate);
   const formattedDueDate = formatReceiptDate(data.dueDate);
   const formattedReturnDate = formatReceiptDate(data.returnDate);
@@ -274,12 +282,13 @@ export const ReturnReceiptCard: React.FC<ReturnReceiptCardProps> = ({ data, clas
         <div className="text-[10px] text-muted-foreground mt-1">
           Petugas Penerima: <strong className="text-foreground">{data.staffName}</strong>
         </div>
-        {data.signature && data.signature.startsWith("data:image") ? (
+        {isRenderableSignatureSrc(data.signature) ? (
           <div className="py-1">
-            <img
+            <SignatureImage
               src={data.signature}
               alt="Tanda Tangan Petugas"
               className="max-h-9 max-w-[120px] mx-auto object-contain dark:invert"
+              onResolvedDataUrl={onResolvedSignatureDataUrl}
             />
           </div>
         ) : (
@@ -320,12 +329,16 @@ export const ReturnReceiptModal: React.FC<ReturnReceiptModalProps> = ({
   receiptData,
   onDownloadPdf,
 }) => {
+  const [resolvedSignatureDataUrl, setResolvedSignatureDataUrl] = useState<string | null>(null);
   if (!loan) return null;
 
   const fullData = extractReceiptDataFromLoan(loan, receiptData);
 
   const handlePrint = () => {
-    printThermalReceipt(fullData);
+    printThermalReceipt({
+      ...fullData,
+      signature: resolvedSignatureDataUrl || fullData.signature,
+    });
   };
 
   return (
@@ -339,7 +352,10 @@ export const ReturnReceiptModal: React.FC<ReturnReceiptModalProps> = ({
       <div className="space-y-4">
         {/* Receipt Content Preview */}
         <div className="max-h-[60vh] overflow-y-auto py-2 px-1 flex justify-center">
-          <ReturnReceiptCard data={fullData} />
+          <ReturnReceiptCard
+            data={fullData}
+            onResolvedSignatureDataUrl={setResolvedSignatureDataUrl}
+          />
         </div>
 
         {/* Modal Actions - Exact styling as in dashboard modals */}

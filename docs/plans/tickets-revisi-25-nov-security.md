@@ -110,16 +110,16 @@ Pelacakan status ekspor di level database (`lastExportedAt`, `exportCount`) untu
 Standarisasi penamaan seluruh file unduhan & lampiran bukti menggunakan format konsisten bertanggal WIB (`YYYYMMDD-HHmmss`) dan beridentitas jelas, audit keselarasan kolom Export–Import roundtrip, serta pengarsipan tanda tangan/evidence pengembalian ke Cloud Storage S3.
 
 **Acceptance criteria:**
-- [ ] **Naming File Export CSV & PDF (`export.controller.ts`, `export.service.ts`, `ExportSection.tsx`):**
+- [x] **Naming File Export CSV & PDF (`export.controller.ts`, `export.service.ts`, `ExportSection.tsx`):**
   - Format: `<modul>_<format>_<scope-filter>_YYYYMMDD-HHmmss.<csv|pdf>` (contoh: `bibliografi_slims_semua_20261129-111500.csv`, `item_library_belum-export_20261129-111500.csv`).
   - Frontend membaca nama file dari header `Content-Disposition` (sudah di-expose CORS) sehingga nama file yang tersimpan di browser sama persis.
-- [ ] **Paritas Kolom Export vs Import & Naming Error Log (`import.controller.ts`, `import.service.ts`, `export.service.ts`):**
+- [x] **Paritas Kolom Export vs Import & Naming Error Log (`import.controller.ts`, `import.service.ts`, `export.service.ts`):**
   - Verifikasi dan selaraskan urutan & nama kolom `BIBLIO_HEADERS` / `ITEM_HEADERS` (mode SLiMS maupun Library) agar file hasil Export 100% kompatibel saat di-import ulang tanpa kehilangan kolom.
   - Perbarui nama file unduhan error batch import menjadi `import-error_<nama-file-asal>_YYYYMMDD-HHmmss.csv`.
-- [ ] **Naming Resi PDF & Arsip Evidence Tanda Tangan (`loan.controller.ts`, `loan.service.ts`, `printReceipt.ts`):**
+- [x] **Naming Resi PDF & Arsip Evidence Tanda Tangan (`loan.controller.ts`, `loan.service.ts`, `printReceipt.ts`):**
   - Seragamkan penamaan unduhan PDF berita acara / resi menjadi `resi_<peminjaman|pengembalian>_<no-resi>_<nim-atau-kode>.pdf`.
   - Unggah tanda tangan / bukti serah-terima pengembalian (`returnStaffSignature`) baru ke S3 Dahono dengan key `evidence/ttd_<no-resi>_YYYYMMDD-HHmmss.png` dan sediakan endpoint/URL aman untuk merender gambar tanda tangan (dengan kompatibilitas tetap membaca data lama berformat base64 `data:image/...`).
-- [ ] **Pengujian (`export.controller.test.ts`, `import.controller.test.ts`, `loan.service.test.ts`):**
+- [x] **Pengujian (`export.controller.test.ts`, `import.controller.test.ts`, `loan.service.test.ts`):**
   - Verifikasi header `Content-Disposition` sesuai pola naming standar dan roundtrip export -> import berjalan mulus.
 
 **Files likely touched:**

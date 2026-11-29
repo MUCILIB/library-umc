@@ -317,6 +317,13 @@ router.get(
 );
 
 router.get(
+  "/loans/:loanId/return-signature",
+  publicApiLimiter,
+  isAuthenticated,
+  (req, res, next) => loanController.getReturnSignatureEvidence(req, res, next)
+);
+
+router.get(
   "/loans/:loanId",
   publicApiLimiter,
   isAuthenticated,

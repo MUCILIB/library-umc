@@ -183,6 +183,14 @@ function parseAngleBracket(raw: string): string[] {
 // IMPORT SERVICE
 // ==========================================
 
+function parseIsoDateOnly(val?: string | null): string | null {
+  if (!val) return null;
+  const trimmed = val.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return null;
+  const parsed = new Date(`${trimmed}T00:00:00Z`);
+  return Number.isNaN(parsed.getTime()) ? null : trimmed;
+}
+
 export class ImportService {
 
   // ==========================================
@@ -1031,23 +1039,58 @@ export class ImportService {
         // Generate QR token
         const qrToken = crypto.randomBytes(20).toString("hex");
 
-        // Resolve location safely
-        let location = await db.query.locations.findFirst({
-          where: eq(locations.room, (resolved.location_name || "UMC Library").trim()),
-        });
+        // Resolve location safely (supports both "room, rack, shelf" from exportItems and plain "room")
+        const rawLocParts = (resolved.location_name || "")
+          .split(",")
+          .map((part: string) => part.trim())
+          .filter(Boolean);
+        const locRoom = rawLocParts[0] || "UMC Library";
+        const locRack = rawLocParts[1] || "Rak Utama";
+        const locShelf = rawLocParts[2] || "1";
+
+        let location = rawLocParts.length >= 3
+          ? await db.query.locations.findFirst({
+              where: and(
+                eq(locations.room, locRoom),
+                eq(locations.rack, locRack),
+                eq(locations.shelf, locShelf)
+              ),
+            })
+          : await db.query.locations.findFirst({
+              where: eq(locations.room, locRoom),
+            });
+        if (!location && rawLocParts.length > 0) {
+          location = await db.query.locations.findFirst({
+            where: eq(locations.room, locRoom),
+          });
+        }
         if (!location) {
           const anyLoc = await db.query.locations.findFirst();
           if (anyLoc) {
             location = anyLoc;
           } else {
             [location] = await db.insert(locations).values({
-              room: resolved.location_name?.trim() || "UMC Library",
-              rack: "Rak Utama",
-              shelf: "1",
+              room: locRoom,
+              rack: locRack,
+              shelf: locShelf,
             }).returning();
           }
         }
         const locationId = location.id;
+
+        // Resolve supplier/vendor safely when supplier_name is provided
+        let vendorId: number | null = null;
+        const supplierName = resolved.supplier_name?.trim();
+        if (supplierName && (db.query as any).vendors) {
+          let vendor = await db.query.vendors.findFirst({
+            where: eq(vendors.name, supplierName),
+          });
+          if (!vendor) {
+            const [createdVendor] = await db.insert(vendors).values({ name: supplierName }).returning();
+            vendor = createdVendor;
+          }
+          vendorId = vendor?.id ?? null;
+        }
 
         // Resolve collection type safely
         let collectionTypeId: number | null = null;
@@ -1093,6 +1136,11 @@ export class ImportService {
             callNumber: resolved.call_number || null,
             locationId,
             collectionTypeId,
+            vendorId,
+            receivedDate: parseIsoDateOnly(resolved.received_date),
+            orderNo: resolved.order_no?.trim() || null,
+            orderDate: parseIsoDateOnly(resolved.order_date),
+            invoiceDate: parseIsoDateOnly(resolved.invoice_date),
             status: mappedStatus as any,
             site: resolved.site || null,
             source: resolved.source || null,
@@ -1210,8 +1258,8 @@ export class ImportService {
     }
 
     if (mod === "bibliographies" || mod === "bibliography") {
-      const header = "title;gmd_name;edition;isbn_issn;publisher_name;publish_year;collation;series_title;call_number;language_name;place_name;classification;notes;image;sor;authors;topics;item_code;faculty_name;study_program_name";
-      const sample = "Pemrograman Web Modern;Text;1;978-602-0000-01;Informatika Press;2024;xii, 250 hlm;Seri TI;005.13;Indonesia;Bandung;005;Buku ajar;;Andi;<Budi Santoso><Siti Rahma>;<Web><React>;<WEB001><WEB002>;Teknik;Teknik Informatika";
+      const header = "title;gmd_name;edition;isbn;issn;isbn_issn;publisher_name;publish_year;collation;series_title;call_number;language_name;place_name;classification;notes;image;sor;authors;topics;item_code;faculty_name;study_program_name";
+      const sample = "Pemrograman Web Modern;Text;1;978-602-0000-01;;978-602-0000-01;Informatika Press;2024;xii, 250 hlm;Seri TI;005.13;Indonesia;Bandung;005;Buku ajar;;Andi;<Budi Santoso><Siti Rahma>;<Web><React>;<WEB001><WEB002>;Teknik;Teknik Informatika";
       return {
         filename: "template_bibliographies.csv",
         csv: "\uFEFF" + header + "\n" + sample + "\n"
