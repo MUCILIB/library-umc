@@ -50,14 +50,14 @@ Validasi waktu mutlak berbasis jam server WIB (`Asia/Jakarta`) untuk `loanDate` 
 Mekanisme penguncian baris transaksi PostgreSQL (`SELECT ... FOR UPDATE`), pengecualian item berstatus `pending`, auto-expire token verifikasi kedaluwarsa, serta *Partial Unique Index* di database agar satu eksemplar buku secara fisik dan matematis mustahil dipinjam atau dipesan dua pemustaka sekaligus.
 
 **Acceptance criteria:**
-- [ ] **Partial Unique Index PostgreSQL (`schema.ts` + migrasi Drizzle):**
+- [x] **Partial Unique Index PostgreSQL (`schema.ts` + migrasi Drizzle):**
   - Tambahkan unique partial index pada tabel `loans (item_id)` dengan kondisi `WHERE status IN ('pending', 'approved', 'extended') AND deleted_at IS NULL`.
-- [ ] **Transaksi & Row-Level Lock (`LoanService`):**
+- [x] **Transaksi & Row-Level Lock (`LoanService`):**
   - Pada `requestLoan`, `createDirectLoan`, dan `approveLoan`, bungkus pengecekan item dan penulisan loan di dalam `db.transaction` dengan kunci baris `FOR UPDATE` pada baris `items`.
   - Saat `requestLoan` mencari eksemplar tersedia dari `bibliographyId` (tanpa memilih `itemId` spesifik), kecualikan item yang sudah memiliki loan aktif (`pending`, `approved`, `extended`) dengan `verificationExpiresAt > NOW()` atau sudah disetujui.
   - Tandai otomatis loan `pending` yang telah melewati batas waktu verifikasi 20 menit (`verificationExpiresAt < NOW()`) menjadi `canceled` / `expired` agar eksemplar dapat kembali dipinjam pengguna lain.
   - Tangkap galat constraint unik PostgreSQL (`23505`) menjadi pesan bisnis HTTP `400/409` yang jelas.
-- [ ] **Pengujian konkurensi & kolisi (`loan.service.test.ts`):**
+- [x] **Pengujian konkurensi & kolisi (`loan.service.test.ts`):**
   - Pengajuan kedua pada eksemplar yang masih `pending` (belum diverifikasi) oleh peminjam berbeda ditolak.
   - Pengajuan via `bibliographyId` otomatis memilih salinan lain yang benar-benar bebas, atau menolak jika seluruh salinan sedang `pending`/`loaned`.
 

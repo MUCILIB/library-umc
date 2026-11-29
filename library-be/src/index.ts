@@ -150,6 +150,18 @@ async function runPendingMigrations() {
     console.warn("[Database] item_status enum update error:", itemEnumErr);
   }
 
+  // Ensure single active/pending loan per item partial unique index
+  try {
+    const { sql } = await import("drizzle-orm");
+    await db.execute(sql`
+      CREATE UNIQUE INDEX IF NOT EXISTS "loan_single_active_item_idx"
+      ON "loans" ("item_id")
+      WHERE "status" IN ('pending', 'approved', 'extended') AND "deleted_at" IS NULL;
+    `);
+  } catch (loanIdxErr) {
+    console.warn("[Database] loan_single_active_item_idx initialization warning:", loanIdxErr);
+  }
+
   // Ensure collection_types columns & seed default classification (Sirkulasi & Referensi)
   try {
     const { sql } = await import("drizzle-orm");

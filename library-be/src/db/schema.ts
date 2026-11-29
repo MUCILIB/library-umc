@@ -9,11 +9,12 @@ import {
   date,
   numeric,
   index,
+  uniqueIndex,
   uuid,
   jsonb,
   unique
 } from "drizzle-orm/pg-core";
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 
 // ==========================================
 // 1. ENUMS
@@ -466,7 +467,10 @@ export const loans = pgTable("loans", {
   memberIdx: index("loan_member_idx").on(table.memberId),
   itemIdx: index("loan_item_idx").on(table.itemId),
   activeLoanIdx: index("loan_active_idx").on(table.itemId, table.status),
-  tokenIdx: index("loan_verification_token_idx").on(table.verificationToken)
+  tokenIdx: index("loan_verification_token_idx").on(table.verificationToken),
+  singleActiveItemLoanIdx: uniqueIndex("loan_single_active_item_idx")
+    .on(table.itemId)
+    .where(sql`${table.status} IN ('pending', 'approved', 'extended') AND ${table.deletedAt} IS NULL`)
 }));
 
 export const reservations = pgTable("reservations", {

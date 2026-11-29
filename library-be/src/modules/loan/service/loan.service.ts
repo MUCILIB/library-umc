@@ -1,5 +1,5 @@
 import { db } from "../../../db";
-import { eq, and, sql, isNull, or, ilike, inArray } from "drizzle-orm";
+import { eq, and, sql, isNull, or, ilike, inArray, lte, ne } from "drizzle-orm";
 import {
   items,
   loans,
@@ -27,6 +27,53 @@ import {
 const notificationService = new NotificationService();
 
 export class LoanService {
+  private isPgUniqueViolation(err: unknown): boolean {
+    const e = err as { code?: string; cause?: { code?: string } } | null;
+    return e?.code === "23505" || e?.cause?.code === "23505";
+  }
+
+  private async expireStalePendingLoans(
+    tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+    itemIds: string[]
+  ): Promise<void> {
+    if (itemIds.length === 0) return;
+    await tx
+      .update(loans)
+      .set({
+        status: "rejected",
+        verificationToken: null,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          inArray(loans.itemId, itemIds),
+          eq(loans.status, "pending"),
+          isNull(loans.deletedAt),
+          lte(loans.verificationExpiresAt, new Date())
+        )
+      );
+  }
+
+  private async findActiveLoanForItem(
+    tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+    itemId: string,
+    excludeLoanId?: string
+  ) {
+    await this.expireStalePendingLoans(tx, [itemId]);
+    const conditions = [
+      eq(loans.itemId, itemId),
+      inArray(loans.status, ["pending", "approved", "extended"]),
+      isNull(loans.deletedAt),
+    ];
+    if (excludeLoanId) {
+      conditions.push(ne(loans.id, excludeLoanId));
+    }
+    const activeRows = await tx
+      .select({ id: loans.id, status: loans.status, memberId: loans.memberId })
+      .from(loans)
+      .where(and(...conditions));
+    return activeRows[0] ?? null;
+  }
 
   /**
    * 1. Mahasiswa Request Pinjam Buku
@@ -39,6 +86,18 @@ export class LoanService {
     notes?: string,
     requestedItemId?: string
   ) {
+    // Validasi batas waktu & tanggal mutlak terhadap jam server WIB sebelum transaksi
+    const dateCheck = validateLoanDatesWindow({
+      loanDate: reqLoanDate,
+      dueDate: reqDueDate,
+      defaultDurationDays: 7,
+      isDirectLoan: false,
+    });
+    if (!dateCheck.ok) {
+      throw new Error(dateCheck.message);
+    }
+    const sanitizedNotes = sanitizePlainTextNote(notes);
+
     // Best Practice: Cek apakah member sudah meminjam terlalu banyak (Limit: 3 buku aktif)
     const activeLoansCount = await db
       .select({ count: sql<number>`count(*)` })
@@ -57,173 +116,178 @@ export class LoanService {
       );
     }
 
-    // Resolusi item spesifik (jika dipilih) atau apakah bibliographyId adalah ID item langsung
-    let targetBibId = bibliographyId;
-    const itemLookupId = requestedItemId || bibliographyId;
-    const directItem = await db.query.items.findFirst({
-      where: and(eq(items.id, itemLookupId), isNull(items.deletedAt))
-    });
+    const token = crypto.randomBytes(16).toString("hex");
+    const expiresAt = new Date(Date.now() + 20 * 60 * 1000); // 20 menit
 
-    if (requestedItemId && !directItem) {
-      throw new Error("Eksemplar buku yang dipilih tidak ditemukan.");
-    }
+    const loan = await db.transaction(async (tx) => {
+      // Resolusi item spesifik (jika dipilih) atau apakah bibliographyId adalah ID item langsung
+      let targetBibId = bibliographyId;
+      const itemLookupId = requestedItemId || bibliographyId;
 
-    if (directItem) {
-      if (
-        requestedItemId &&
-        bibliographyId !== requestedItemId &&
-        directItem.bibliographyId !== bibliographyId
-      ) {
-        throw new Error(
-          "Eksemplar buku yang dipilih tidak sesuai dengan judul buku."
-        );
+      const lockedDirectRows = await tx
+        .select()
+        .from(items)
+        .where(and(eq(items.id, itemLookupId), isNull(items.deletedAt)))
+        .for("update");
+      const directItem = lockedDirectRows[0] ?? null;
+
+      if (requestedItemId && !directItem) {
+        throw new Error("Eksemplar buku yang dipilih tidak ditemukan.");
       }
-      if (directItem.status !== "available") {
-        if (directItem.status === "maintenance") {
+
+      if (directItem) {
+        if (
+          requestedItemId &&
+          bibliographyId !== requestedItemId &&
+          directItem.bibliographyId !== bibliographyId
+        ) {
           throw new Error(
-            `Eksemplar [${directItem.itemCode}] sedang diperbaiki (maintenance) dan tidak dapat dipinjam.`
+            "Eksemplar buku yang dipilih tidak sesuai dengan judul buku."
           );
         }
-        throw new Error(
-          `Eksemplar [${directItem.itemCode}] sedang berstatus '${directItem.status}' dan tidak tersedia untuk dipinjam.`
-        );
+        if (directItem.status !== "available") {
+          if (directItem.status === "maintenance") {
+            throw new Error(
+              `Eksemplar [${directItem.itemCode}] sedang diperbaiki (maintenance) dan tidak dapat dipinjam.`
+            );
+          }
+          throw new Error(
+            `Eksemplar [${directItem.itemCode}] sedang berstatus '${directItem.status}' dan tidak tersedia untuk dipinjam.`
+          );
+        }
+        const existingLoanForItem = await this.findActiveLoanForItem(tx, directItem.id);
+        if (existingLoanForItem) {
+          throw new Error(
+            `Eksemplar [${directItem.itemCode}] sedang dalam proses peminjaman lain dan belum tersedia.`
+          );
+        }
+        targetBibId = directItem.bibliographyId || bibliographyId;
       }
-      const existingLoanForItem = db.query.loans?.findFirst
-        ? await db.query.loans.findFirst({
-            where: and(
-              eq(loans.itemId, directItem.id),
+
+      // Validasi antrian reservasi untuk koleksi ini (FIFO)
+      const [waitingResCount] = await tx
+        .select({ count: sql<number>`count(*)` })
+        .from(reservations)
+        .where(
+          and(
+            eq(reservations.bibliographyId, targetBibId),
+            eq(reservations.status, "waiting"),
+            isNull(reservations.deletedAt)
+          )
+        );
+
+      // Kunci baris item tersedia untuk bibliografi ini dan kecualikan yang sudah memiliki pinjaman pending/aktif
+      const candidateItems = directItem
+        ? [directItem]
+        : await tx
+            .select()
+            .from(items)
+            .where(
+              and(
+                eq(items.bibliographyId, targetBibId),
+                eq(items.status, "available"),
+                isNull(items.deletedAt)
+              )
+            )
+            .for("update");
+
+      let freeItems = candidateItems;
+      if (!directItem && candidateItems.length > 0) {
+        const candidateIds = candidateItems.map((c: any) => c.id);
+        await this.expireStalePendingLoans(tx, candidateIds);
+        const busyLoans = await tx
+          .select({ itemId: loans.itemId })
+          .from(loans)
+          .where(
+            and(
+              inArray(loans.itemId, candidateIds),
               inArray(loans.status, ["pending", "approved", "extended"]),
               isNull(loans.deletedAt)
-            ),
-          })
-        : null;
-      if (existingLoanForItem) {
-        throw new Error(
-          `Eksemplar [${directItem.itemCode}] sedang dalam proses peminjaman lain dan belum tersedia.`
-        );
+            )
+          );
+        const busyIds = new Set(busyLoans.map((l: any) => l.itemId));
+        freeItems = candidateItems.filter((c: any) => !busyIds.has(c.id));
       }
-      targetBibId = directItem.bibliographyId || bibliographyId;
-    }
 
-    // Validasi antrian reservasi untuk koleksi ini
-    // Jangan izinkan pinjam jika ada antrian menunggu (FIFO)
-    const [waitingResCount] = await db
-      .select({ count: sql<number>`count(*)` })
-      .from(reservations)
-      .where(
-        and(
-          eq(reservations.bibliographyId, targetBibId),
-          eq(reservations.status, "waiting"),
-          isNull(reservations.deletedAt)
-        )
-      );
-
-    // Hitung item yang tersedia
-    const [availableItemsCount] = await db
-      .select({ count: sql<number>`count(*)` })
-      .from(items)
-      .where(
-        and(
-          eq(items.bibliographyId, targetBibId),
-          eq(items.status, "available"),
-          isNull(items.deletedAt)
-        )
-      );
-
-    if (Number(availableItemsCount.count) <= 0) {
-      const maintenanceItem = await db.query.items.findFirst({
-        where: and(
-          eq(items.bibliographyId, targetBibId),
-          eq(items.status, "maintenance"),
-          isNull(items.deletedAt)
-        ),
-      });
-      if (maintenanceItem && Number(waitingResCount.count) === 0) {
-        throw new Error(
-          "Buku ini sedang dalam perbaikan (maintenance) dan tidak dapat dipinjam."
-        );
+      if (freeItems.length <= 0) {
+        if (candidateItems.length > 0) {
+          throw new Error(
+            "Semua eksemplar buku ini sedang dalam proses peminjaman oleh peminjam lain."
+          );
+        }
+        const maintenanceItem = await tx.query.items.findFirst({
+          where: and(
+            eq(items.bibliographyId, targetBibId),
+            eq(items.status, "maintenance"),
+            isNull(items.deletedAt)
+          ),
+        });
+        if (maintenanceItem && Number(waitingResCount.count) === 0) {
+          throw new Error(
+            "Buku ini sedang dalam perbaikan (maintenance) dan tidak dapat dipinjam."
+          );
+        }
+        if (Number(waitingResCount.count) > 0) {
+          throw new Error(
+            "Buku ini sedang dipesan (reserved) oleh orang lain di antrian. Silakan masuk antrian reservasi."
+          );
+        }
+        throw new Error("Buku ini sedang tidak tersedia untuk dipinjam");
       }
-      if (Number(waitingResCount.count) > 0) {
+
+      if (freeItems.length <= Number(waitingResCount.count)) {
         throw new Error(
           "Buku ini sedang dipesan (reserved) oleh orang lain di antrian. Silakan masuk antrian reservasi."
         );
       }
-      throw new Error("Buku ini sedang tidak tersedia untuk dipinjam");
-    }
 
-    if (Number(availableItemsCount.count) <= Number(waitingResCount.count)) {
-      // Cek apakah member ini ada di urutan pertama reservasi?
-      // (Logika ini bisa dikembangkan, tapi untuk sekarang kita proteksi secara umum)
-      throw new Error(
-        "Buku ini sedang dipesan (reserved) oleh orang lain di antrian. Silakan masuk antrian reservasi."
-      );
-    }
+      const item = freeItems[0];
 
-    // Validasi item: Gunakan directItem jika available, atau cari salinan pertama yang tersedia
-    const item = directItem
-      ? directItem
-      : await db.query.items.findFirst({
-          where: and(
-            eq(items.bibliographyId, targetBibId),
-            eq(items.status, "available"),
-            isNull(items.deletedAt)
-          )
-        });
+      // Validasi Klasifikasi Koleksi (Buku Referensi R hanya bisa dibaca di tempat)
+      const targetBib = await tx.query.bibliographies.findFirst({
+        where: eq(bibliographies.id, targetBibId),
+        with: { collectionType: true }
+      });
 
-    if (!item) {
-      throw new Error("Buku ini sedang tidak tersedia untuk dipinjam");
-    }
+      const itemWithCt = await tx.query.items.findFirst({
+        where: eq(items.id, item.id),
+        with: { collectionType: true }
+      });
 
-    // Validasi Klasifikasi Koleksi (Buku Referensi R hanya bisa dibaca di tempat)
-    const targetBib = await db.query.bibliographies.findFirst({
-      where: eq(bibliographies.id, targetBibId),
-      with: { collectionType: true }
+      const isReference =
+        (itemWithCt?.collectionType && (itemWithCt.collectionType.canBeBorrowed === false || itemWithCt.collectionType.code === "R")) ||
+        (targetBib?.collectionType && (targetBib.collectionType.canBeBorrowed === false || targetBib.collectionType.code === "R"));
+
+      if (isReference) {
+        throw new Error(
+          "Buku ini termasuk koleksi Referensi (R) dan HANYA DAPAT DIBACA DI TEMPAT perpustakaan (tidak dapat dipinjam keluar)."
+        );
+      }
+
+      try {
+        const [inserted] = await tx
+          .insert(loans)
+          .values({
+            memberId,
+            itemId: item.id,
+            status: "pending",
+            loanDate: dateCheck.loanDate,
+            dueDate: dateCheck.dueDate,
+            notes: sanitizedNotes,
+            verificationToken: token,
+            verificationExpiresAt: expiresAt
+          })
+          .returning();
+        return inserted;
+      } catch (err) {
+        if (this.isPgUniqueViolation(err)) {
+          throw new Error(
+            "Eksemplar buku ini sedang dalam proses peminjaman atau dipinjam oleh pemustaka lain."
+          );
+        }
+        throw err;
+      }
     });
-
-    const itemWithCt = await db.query.items.findFirst({
-      where: eq(items.id, item.id),
-      with: { collectionType: true }
-    });
-
-    const isReference =
-      (itemWithCt?.collectionType && (itemWithCt.collectionType.canBeBorrowed === false || itemWithCt.collectionType.code === "R")) ||
-      (targetBib?.collectionType && (targetBib.collectionType.canBeBorrowed === false || targetBib.collectionType.code === "R"));
-
-    if (isReference) {
-      throw new Error(
-        "Buku ini termasuk koleksi Referensi (R) dan HANYA DAPAT DIBACA DI TEMPAT perpustakaan (tidak dapat dipinjam keluar)."
-      );
-    }
-
-    // Generate token & expire (20 menit) untuk verifikasi di tempat
-    const token = crypto.randomBytes(16).toString("hex");
-    const expiresAt = new Date(Date.now() + 20 * 60 * 1000); // 20 menit
-
-    const dateCheck = validateLoanDatesWindow({
-      loanDate: reqLoanDate,
-      dueDate: reqDueDate,
-      defaultDurationDays: 7,
-      isDirectLoan: false,
-    });
-    if (!dateCheck.ok) {
-      throw new Error(dateCheck.message);
-    }
-
-    const sanitizedNotes = sanitizePlainTextNote(notes);
-
-    const [loan] = await db
-      .insert(loans)
-      .values({
-        memberId,
-        itemId: item.id, // Gunakan itemId yang available
-        status: "pending",
-        loanDate: dateCheck.loanDate,
-        dueDate: dateCheck.dueDate,
-        notes: sanitizedNotes,
-        verificationToken: token,
-        verificationExpiresAt: expiresAt
-      })
-      .returning();
 
     const qrCodeUrl = await qrcode.toDataURL(token, {
       width: 300,
@@ -446,29 +510,68 @@ export class LoanService {
 
     const sanitizedDirectNotes = sanitizePlainTextNote(payload.notes);
 
-    // Eksekusi transaksi langsung status approved
+    // Eksekusi transaksi langsung status approved dengan kunci baris item FOR UPDATE
     const createdLoan = await db.transaction(async (tx) => {
-      const [newLoan] = await tx
-        .insert(loans)
-        .values({
-          memberId: member.id,
-          itemId: item.id,
-          status: "approved",
-          approvedBy: staffUserId,
-          loanDate: directDateCheck.loanDate,
-          dueDate: directDateCheck.dueDate,
-          notes: sanitizedDirectNotes || "Peminjaman langsung di tempat oleh petugas perpustakaan",
-          verificationToken: null,
-          verificationExpiresAt: null
-        })
-        .returning();
+      const [lockedItem] = await tx
+        .select()
+        .from(items)
+        .where(and(eq(items.id, item.id), isNull(items.deletedAt)))
+        .for("update");
+
+      if (!lockedItem) {
+        throw new Error(`Eksemplar [${item.itemCode}] tidak ditemukan.`);
+      }
+
+      if (lockedItem.status !== "available") {
+        if (lockedItem.status === "maintenance") {
+          throw new Error(
+            `Eksemplar [${lockedItem.itemCode}] sedang berstatus 'Sedang Diperbaiki' (maintenance) dan tidak tersedia untuk dipinjam.`
+          );
+        }
+        throw new Error(
+          `Eksemplar [${lockedItem.itemCode}] sedang berstatus '${lockedItem.status}' dan tidak tersedia untuk dipinjam.`
+        );
+      }
+
+      const activeLoan = await this.findActiveLoanForItem(tx, lockedItem.id);
+      if (activeLoan) {
+        throw new Error(
+          `Eksemplar [${lockedItem.itemCode}] sedang dalam proses peminjaman oleh pemustaka lain dan belum tersedia.`
+        );
+      }
+
+      let newLoan;
+      try {
+        const [inserted] = await tx
+          .insert(loans)
+          .values({
+            memberId: member.id,
+            itemId: lockedItem.id,
+            status: "approved",
+            approvedBy: staffUserId,
+            loanDate: directDateCheck.loanDate,
+            dueDate: directDateCheck.dueDate,
+            notes: sanitizedDirectNotes || "Peminjaman langsung di tempat oleh petugas perpustakaan",
+            verificationToken: null,
+            verificationExpiresAt: null
+          })
+          .returning();
+        newLoan = inserted;
+      } catch (err) {
+        if (this.isPgUniqueViolation(err)) {
+          throw new Error(
+            `Eksemplar [${lockedItem.itemCode}] sedang dipinjam atau dalam proses verifikasi pemustaka lain.`
+          );
+        }
+        throw err;
+      }
 
       await tx
         .update(items)
         .set({ status: "loaned", updatedAt: new Date() })
-        .where(eq(items.id, item.id));
+        .where(eq(items.id, lockedItem.id));
 
-      await syncCollectionAvailableStock(tx, item.bibliographyId);
+      await syncCollectionAvailableStock(tx, lockedItem.bibliographyId);
 
       return newLoan;
     });
@@ -574,14 +677,32 @@ export class LoanService {
         throw new Error("Data peminjaman tidak ditemukan");
       }
 
-      if (loanData.item?.status && loanData.item.status !== "available") {
-        if (loanData.item.status === "maintenance") {
+      // Kunci baris item secara atomik agar tidak terjadi race condition saat approval
+      const lockedItems = await tx
+        .select()
+        .from(items)
+        .where(and(eq(items.id, loanData.itemId), isNull(items.deletedAt)))
+        .for("update");
+      const lockedItem = lockedItems[0];
+
+      const effectiveItemStatus = lockedItem?.status ?? loanData.item?.status;
+      const effectiveItemCode = lockedItem?.itemCode ?? loanData.item?.itemCode;
+
+      if (effectiveItemStatus && effectiveItemStatus !== "available") {
+        if (effectiveItemStatus === "maintenance") {
           throw new Error(
-            `Eksemplar [${loanData.item.itemCode}] berstatus Sedang Diperbaiki (maintenance) sehingga tidak dapat dipinjamkan.`
+            `Eksemplar [${effectiveItemCode}] berstatus Sedang Diperbaiki (maintenance) sehingga tidak dapat dipinjamkan.`
           );
         }
         throw new Error(
-          `Eksemplar [${loanData.item.itemCode}] sedang berstatus '${loanData.item.status}' dan tidak tersedia untuk dipinjam.`
+          `Eksemplar [${effectiveItemCode}] sedang berstatus '${effectiveItemStatus}' dan tidak tersedia untuk dipinjam.`
+        );
+      }
+
+      const conflictingLoan = await this.findActiveLoanForItem(tx, loanData.itemId, loanId);
+      if (conflictingLoan) {
+        throw new Error(
+          `Eksemplar [${effectiveItemCode}] sedang dalam proses peminjaman lain dan tidak dapat disetujui.`
         );
       }
 

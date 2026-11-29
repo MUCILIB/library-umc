@@ -96,6 +96,8 @@ export class LoanController {
           error.message.includes("perbaikan") ||
           error.message.includes("diperbaiki") ||
           error.message.includes("sedang berstatus") ||
+          error.message.includes("proses peminjaman") ||
+          error.message.includes("dipinjam oleh") ||
           error.message.includes("batas maksimal") ||
           error.message.includes("Referensi") ||
           error.message.includes("dipesan") ||
@@ -149,6 +151,8 @@ export class LoanController {
           error.message.includes("terlambat") ||
           error.message.includes("tidak tersedia") ||
           error.message.includes("sedang berstatus") ||
+          error.message.includes("proses peminjaman") ||
+          error.message.includes("dipinjam oleh") ||
           error.message.includes("tidak valid") ||
           error.message.includes("masa lalu") ||
           error.message.includes("saat ini") ||

@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LoanService } from "../service/loan.service";
 import { db } from "../../../db";
+import {
+  bibliographies,
+  items as itemsTable,
+  loans as loansTable,
+  reservations as reservationsTable,
+} from "../../../db/schema";
 import reservationService from "../../reservation/service/reservation.service";
 import {
   addJakartaCalendarDays,
@@ -56,22 +62,56 @@ function mockSelectCounts(counts: number[]) {
   });
 }
 
-function createTxForStockSync(availableCount = 0) {
+function createTxForStockSync(
+  availableCount = 0,
+  opts?: {
+    lockedItem?: Record<string, any> | null;
+    conflictingLoans?: Array<Record<string, any>>;
+  }
+) {
+  let itemSelectCount = 0;
   return {
     execute: vi.fn().mockResolvedValue(undefined),
-    select: vi.fn()
-      .mockReturnValueOnce({
-        from: vi.fn().mockReturnValue({
-          where: vi.fn().mockReturnValue({
-            for: vi.fn().mockResolvedValue([{ id: "bib-1" }]),
-          }),
-        }),
-      })
-      .mockReturnValueOnce({
-        from: vi.fn().mockReturnValue({
-          where: vi.fn().mockResolvedValue([{ count: availableCount }]),
-        }),
+    select: vi.fn().mockImplementation((fields?: any) => ({
+      from: vi.fn().mockImplementation((table: unknown) => {
+        if (table === bibliographies) {
+          return {
+            where: vi.fn().mockReturnValue({
+              for: vi.fn().mockResolvedValue([{ id: "bib-1" }]),
+            }),
+          };
+        }
+        if (table === loansTable) {
+          return {
+            where: vi.fn().mockResolvedValue(opts?.conflictingLoans ?? []),
+          };
+        }
+        if (table === itemsTable) {
+          itemSelectCount += 1;
+          // Jika memilih count(*) -> syncCollectionAvailableStock
+          if (fields && "count" in fields) {
+            return {
+              where: vi.fn().mockResolvedValue([{ count: availableCount }]),
+            };
+          }
+          // Jika lock item row FOR UPDATE
+          const lockedRow =
+            opts && "lockedItem" in opts
+              ? opts.lockedItem
+              : itemSelectCount === 1
+                ? { id: "item-1", itemCode: "S-2026-0001-c1", status: "available", bibliographyId: "bib-1" }
+                : null;
+          return {
+            where: vi.fn().mockReturnValue({
+              for: vi.fn().mockResolvedValue(lockedRow ? [lockedRow] : []),
+            }),
+          };
+        }
+        return {
+          where: vi.fn().mockResolvedValue([]),
+        };
       }),
+    })),
     update: vi.fn().mockReturnValue({
       set: vi.fn().mockReturnValue({
         where: vi.fn().mockReturnValue({
@@ -88,6 +128,96 @@ function createTxForStockSync(availableCount = 0) {
       returnRequests: { findFirst: vi.fn() },
     },
   };
+}
+
+function createRequestLoanTx(opts?: {
+  directItems?: Array<Record<string, any>>;
+  candidateItems?: Array<Record<string, any>>;
+  busyLoans?: Array<Record<string, any>>;
+  waitingResCount?: number;
+  maintenanceItem?: Record<string, any> | null;
+  bib?: Record<string, any> | null;
+  itemWithCt?: Record<string, any> | null;
+  insertedLoan?: Record<string, any>;
+  insertError?: unknown;
+}) {
+  let itemSelectCalls = 0;
+  const valuesMock = vi.fn().mockReturnValue({
+    returning: opts?.insertError
+      ? vi.fn().mockRejectedValue(opts.insertError)
+      : vi.fn().mockResolvedValue([
+          opts?.insertedLoan ?? {
+            id: "loan-1",
+            memberId: "member-1",
+            itemId: "item-1",
+            status: "pending",
+            verificationToken: "token-1",
+          },
+        ]),
+  });
+
+  const tx = {
+    select: vi.fn().mockImplementation(() => ({
+      from: vi.fn().mockImplementation((table: unknown) => {
+        if (table === itemsTable) {
+          itemSelectCalls += 1;
+          const rows =
+            itemSelectCalls === 1
+              ? (opts?.directItems ?? [])
+              : (opts?.candidateItems ?? []);
+          return {
+            where: vi.fn().mockReturnValue({
+              for: vi.fn().mockResolvedValue(rows),
+            }),
+          };
+        }
+        if (table === reservationsTable) {
+          return {
+            where: vi.fn().mockResolvedValue([{ count: opts?.waitingResCount ?? 0 }]),
+          };
+        }
+        if (table === loansTable) {
+          return {
+            where: vi.fn().mockResolvedValue(opts?.busyLoans ?? []),
+          };
+        }
+        return {
+          where: vi.fn().mockResolvedValue([]),
+        };
+      }),
+    })),
+    update: vi.fn().mockReturnValue({
+      set: vi.fn().mockReturnValue({
+        where: vi.fn().mockResolvedValue([]),
+      }),
+    }),
+    insert: vi.fn().mockReturnValue({ values: valuesMock }),
+    query: {
+      items: {
+        findFirst: vi
+          .fn()
+          .mockImplementation(() =>
+            Promise.resolve(
+              opts?.maintenanceItem !== undefined
+                ? opts.maintenanceItem
+                : opts?.itemWithCt !== undefined
+                  ? opts.itemWithCt
+                  : { id: "item-1", collectionType: { code: "S", canBeBorrowed: true } }
+            )
+          ),
+      },
+      bibliographies: {
+        findFirst: vi.fn().mockResolvedValue(
+          opts?.bib !== undefined
+            ? opts.bib
+            : { id: "collection-1", collectionType: { code: "S", canBeBorrowed: true } }
+        ),
+      },
+    },
+    _valuesMock: valuesMock,
+  };
+
+  return tx;
 }
 
 describe("LoanService Unit Tests", () => {
@@ -108,8 +238,14 @@ describe("LoanService Unit Tests", () => {
     });
 
     it("throw jika buku tidak tersedia", async () => {
-      mockSelectCounts([0, 0, 1]);
-      (db.query.items.findFirst as any).mockResolvedValueOnce(null);
+      mockSelectCounts([0]);
+      const tx = createRequestLoanTx({
+        directItems: [],
+        candidateItems: [],
+        maintenanceItem: null,
+        waitingResCount: 0,
+      });
+      (db.transaction as any).mockImplementationOnce(async (cb: any) => cb(tx));
 
       await expect(
         loanService.requestLoan("member-1", "collection-1"),
@@ -117,23 +253,14 @@ describe("LoanService Unit Tests", () => {
     });
 
     it("throw jika buku termasuk klasifikasi referensi R (hanya dibaca di tempat)", async () => {
-      mockSelectCounts([0, 0, 1]);
-      (db.query.items.findFirst as any)
-        .mockResolvedValueOnce(null) // directItem
-        .mockResolvedValueOnce({
-          id: "item-1",
-          status: "available",
-          collectionType: { code: "R", canBeBorrowed: false }
-        })
-        .mockResolvedValueOnce({
-          id: "item-1",
-          collectionType: { code: "R", canBeBorrowed: false }
-        });
-      (db.query.bibliographies.findFirst as any)
-        .mockResolvedValueOnce({
-          id: "collection-1",
-          collectionType: { code: "R", canBeBorrowed: false }
-        });
+      mockSelectCounts([0]);
+      const tx = createRequestLoanTx({
+        directItems: [],
+        candidateItems: [{ id: "item-1", status: "available", bibliographyId: "collection-1" }],
+        itemWithCt: { id: "item-1", collectionType: { code: "R", canBeBorrowed: false } },
+        bib: { id: "collection-1", collectionType: { code: "R", canBeBorrowed: false } },
+      });
+      (db.transaction as any).mockImplementationOnce(async (cb: any) => cb(tx));
 
       await expect(
         loanService.requestLoan("member-1", "collection-1"),
@@ -141,29 +268,12 @@ describe("LoanService Unit Tests", () => {
     });
 
     it("sukses membuat loan pending dan qrCodeUrl", async () => {
-      mockSelectCounts([0, 0, 1]);
-      (db.query.items.findFirst as any).mockResolvedValue({
-        id: "item-1",
-        status: "available",
-        collectionType: { code: "S", canBeBorrowed: true }
+      mockSelectCounts([0]);
+      const tx = createRequestLoanTx({
+        directItems: [],
+        candidateItems: [{ id: "item-1", status: "available", bibliographyId: "collection-1" }],
       });
-      (db.query.bibliographies.findFirst as any).mockResolvedValue({
-        id: "collection-1",
-        collectionType: { code: "S", canBeBorrowed: true }
-      });
-      (db.insert as any).mockReturnValueOnce({
-        values: vi.fn().mockReturnValue({
-          returning: vi.fn().mockResolvedValue([
-            {
-              id: "loan-1",
-              memberId: "member-1",
-              itemId: "item-1",
-              status: "pending",
-              verificationToken: "token-1",
-            },
-          ]),
-        }),
-      });
+      (db.transaction as any).mockImplementationOnce(async (cb: any) => cb(tx));
 
       const result = await loanService.requestLoan("member-1", "collection-1");
 
@@ -172,18 +282,6 @@ describe("LoanService Unit Tests", () => {
     });
 
     it("throw jika durasi peminjaman mandiri melebihi 7 hari", async () => {
-      mockSelectCounts([0, 0, 1]);
-
-      (db.query.items.findFirst as any).mockResolvedValueOnce({
-        id: "item-1",
-        status: "available",
-        collectionType: { code: "S", canBeBorrowed: true }
-      });
-      (db.query.bibliographies.findFirst as any).mockResolvedValueOnce({
-        id: "collection-1",
-        collectionType: { code: "S", canBeBorrowed: true }
-      });
-
       const todayWib = getJakartaTodayStr();
       await expect(
         loanService.requestLoan(
@@ -196,18 +294,6 @@ describe("LoanService Unit Tests", () => {
     });
 
     it("throw jika tanggal jatuh tempo sebelum tanggal peminjaman", async () => {
-      mockSelectCounts([0, 0, 1]);
-
-      (db.query.items.findFirst as any).mockResolvedValueOnce({
-        id: "item-1",
-        status: "available",
-        collectionType: { code: "S", canBeBorrowed: true }
-      });
-      (db.query.bibliographies.findFirst as any).mockResolvedValueOnce({
-        id: "collection-1",
-        collectionType: { code: "S", canBeBorrowed: true }
-      });
-
       const todayWib = getJakartaTodayStr();
       await expect(
         loanService.requestLoan(
@@ -717,12 +803,17 @@ describe("LoanService Unit Tests", () => {
   describe("maintenance item loan prevention", () => {
     it("menolak requestLoan jika item yang dipilih langsung berstatus maintenance", async () => {
       mockSelectCounts([0]);
-      (db.query.items.findFirst as any).mockResolvedValueOnce({
-        id: "item-maint-1",
-        itemCode: "S-2026-10001-c1",
-        bibliographyId: "bib-1",
-        status: "maintenance",
+      const tx = createRequestLoanTx({
+        directItems: [
+          {
+            id: "item-maint-1",
+            itemCode: "S-2026-10001-c1",
+            bibliographyId: "bib-1",
+            status: "maintenance",
+          },
+        ],
       });
+      (db.transaction as any).mockImplementationOnce(async (cb: any) => cb(tx));
 
       await expect(
         loanService.requestLoan("member-1", "item-maint-1")
@@ -730,14 +821,18 @@ describe("LoanService Unit Tests", () => {
     });
 
     it("menolak requestLoan jika tidak ada item available dan buku sedang dalam perbaikan", async () => {
-      mockSelectCounts([0, 0, 0]);
-      (db.query.items.findFirst as any)
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce({
+      mockSelectCounts([0]);
+      const tx = createRequestLoanTx({
+        directItems: [],
+        candidateItems: [],
+        maintenanceItem: {
           id: "item-maint-2",
           bibliographyId: "bib-1",
           status: "maintenance",
-        });
+        },
+        waitingResCount: 0,
+      });
+      (db.transaction as any).mockImplementationOnce(async (cb: any) => cb(tx));
 
       await expect(
         loanService.requestLoan("member-1", "bib-1")
@@ -746,7 +841,14 @@ describe("LoanService Unit Tests", () => {
 
     it("menolak approveLoan jika item berubah status menjadi maintenance", async () => {
       (db.transaction as any).mockImplementationOnce(async (cb: any) => {
-        const tx = createTxForStockSync(0);
+        const tx = createTxForStockSync(0, {
+          lockedItem: {
+            id: "item-maint-3",
+            itemCode: "S-2026-10002-c1",
+            status: "maintenance",
+            bibliographyId: "bib-1",
+          },
+        });
         tx.query.loans.findFirst = vi.fn().mockResolvedValueOnce({
           id: "loan-pending-1",
           itemId: "item-maint-3",
@@ -768,12 +870,17 @@ describe("LoanService Unit Tests", () => {
 
     it("menolak requestLoan jika itemId spesifik yang dipilih berstatus loaned/maintenance meskipun ada salinan lain tersedia", async () => {
       mockSelectCounts([0]);
-      (db.query.items.findFirst as any).mockResolvedValueOnce({
-        id: "item-c2",
-        itemCode: "S-2026-10001-c2",
-        bibliographyId: "bib-1",
-        status: "loaned",
+      const tx = createRequestLoanTx({
+        directItems: [
+          {
+            id: "item-c2",
+            itemCode: "S-2026-10001-c2",
+            bibliographyId: "bib-1",
+            status: "loaned",
+          },
+        ],
       });
+      (db.transaction as any).mockImplementationOnce(async (cb: any) => cb(tx));
 
       await expect(
         loanService.requestLoan(
@@ -788,24 +895,6 @@ describe("LoanService Unit Tests", () => {
     });
 
     it("menolak requestLoan jika tanggal peminjaman melebihi tanggal saat ini", async () => {
-      mockSelectCounts([0, 0, 1]);
-      (db.query.items.findFirst as any)
-        .mockResolvedValueOnce({
-          id: "item-ok",
-          itemCode: "S-2026-10001-c1",
-          bibliographyId: "bib-1",
-          status: "available",
-        })
-        .mockResolvedValueOnce({
-          id: "item-ok",
-          collectionType: { canBeBorrowed: true, code: "S" },
-        });
-      (db.query.loans.findFirst as any).mockResolvedValueOnce(null);
-      (db.query.bibliographies.findFirst as any).mockResolvedValueOnce({
-        id: "bib-1",
-        collectionType: { canBeBorrowed: true, code: "S" },
-      });
-
       await expect(
         loanService.requestLoan(
           "member-1",
@@ -819,24 +908,6 @@ describe("LoanService Unit Tests", () => {
     });
 
     it("menolak requestLoan jika tanggal peminjaman berada di masa lalu (misal 2000-01-01)", async () => {
-      mockSelectCounts([0, 0, 1]);
-      (db.query.items.findFirst as any)
-        .mockResolvedValueOnce({
-          id: "item-ok",
-          itemCode: "S-2026-10001-c1",
-          bibliographyId: "bib-1",
-          status: "available",
-        })
-        .mockResolvedValueOnce({
-          id: "item-ok",
-          collectionType: { canBeBorrowed: true, code: "S" },
-        });
-      (db.query.loans.findFirst as any).mockResolvedValueOnce(null);
-      (db.query.bibliographies.findFirst as any).mockResolvedValueOnce({
-        id: "bib-1",
-        collectionType: { canBeBorrowed: true, code: "S" },
-      });
-
       await expect(
         loanService.requestLoan(
           "member-1",
@@ -850,27 +921,12 @@ describe("LoanService Unit Tests", () => {
     });
 
     it("mensanitasi payload XSS pada notes saat requestLoan menyimpan ke database", async () => {
-      mockSelectCounts([0, 0, 1]);
-      (db.query.items.findFirst as any).mockResolvedValue({
-        id: "item-1",
-        status: "available",
-        collectionType: { code: "S", canBeBorrowed: true },
+      mockSelectCounts([0]);
+      const tx = createRequestLoanTx({
+        directItems: [],
+        candidateItems: [{ id: "item-1", status: "available", bibliographyId: "collection-1" }],
       });
-      (db.query.bibliographies.findFirst as any).mockResolvedValue({
-        id: "collection-1",
-        collectionType: { code: "S", canBeBorrowed: true },
-      });
-      const valuesMock = vi.fn().mockReturnValue({
-        returning: vi.fn().mockResolvedValue([
-          {
-            id: "loan-xss",
-            memberId: "member-1",
-            itemId: "item-1",
-            status: "pending",
-          },
-        ]),
-      });
-      (db.insert as any).mockReturnValueOnce({ values: valuesMock });
+      (db.transaction as any).mockImplementationOnce(async (cb: any) => cb(tx));
 
       await loanService.requestLoan(
         "member-1",
@@ -880,9 +936,121 @@ describe("LoanService Unit Tests", () => {
         '<script>alert("xss")</script>Catatan penting'
       );
 
-      const insertedValues = valuesMock.mock.calls[0][0];
+      const insertedValues = tx._valuesMock.mock.calls[0][0];
       expect(insertedValues.notes).not.toContain("<script>");
       expect(insertedValues.notes).toContain("Catatan penting");
+    });
+  });
+
+  describe("single borrower per exemplar enforcement (Ticket 2)", () => {
+    it("menolak requestLoan via bibliographyId jika semua salinan available ternyata sedang berstatus pending oleh peminjam lain", async () => {
+      mockSelectCounts([0]);
+      const tx = createRequestLoanTx({
+        directItems: [],
+        candidateItems: [
+          {
+            id: "item-1",
+            itemCode: "S-2026-0001-c1",
+            bibliographyId: "bib-1",
+            status: "available",
+          },
+        ],
+        busyLoans: [
+          {
+            itemId: "item-1",
+          },
+        ],
+      });
+      (db.transaction as any).mockImplementationOnce(async (cb: any) => cb(tx));
+
+      await expect(
+        loanService.requestLoan("member-2", "bib-1")
+      ).rejects.toThrowError(/sedang dalam proses peminjaman|tidak tersedia/i);
+    });
+
+    it("memilih salinan bebas kedua jika salinan pertama sedang berstatus pending oleh peminjam lain", async () => {
+      mockSelectCounts([0]);
+      const tx = createRequestLoanTx({
+        directItems: [],
+        candidateItems: [
+          { id: "item-1", itemCode: "S-01-c1", bibliographyId: "bib-1", status: "available" },
+          { id: "item-2", itemCode: "S-01-c2", bibliographyId: "bib-1", status: "available" },
+        ],
+        busyLoans: [{ itemId: "item-1" }],
+        insertedLoan: { id: "loan-2", itemId: "item-2", status: "pending" },
+      });
+      (db.transaction as any).mockImplementationOnce(async (cb: any) => cb(tx));
+
+      const res = await loanService.requestLoan("member-2", "bib-1");
+      expect(tx._valuesMock.mock.calls[0][0].itemId).toBe("item-2");
+      expect(res.itemId).toBe("item-2");
+    });
+
+    it("menangani unique constraint conflict PostgreSQL (23505) secara elegan saat race condition", async () => {
+      mockSelectCounts([0]);
+      const tx = createRequestLoanTx({
+        directItems: [],
+        candidateItems: [{ id: "item-1", itemCode: "S-01-c1", bibliographyId: "bib-1", status: "available" }],
+        busyLoans: [],
+        insertError: { code: "23505" },
+      });
+      (db.transaction as any).mockImplementationOnce(async (cb: any) => cb(tx));
+
+      await expect(
+        loanService.requestLoan("member-2", "bib-1")
+      ).rejects.toThrowError(/sedang dalam proses peminjaman|dipinjam oleh pemustaka lain/i);
+    });
+
+    it("menolak createDirectLoan jika eksemplar sedang dalam proses booking pending oleh peminjam lain", async () => {
+      (db.query.members.findFirst as any).mockResolvedValueOnce({
+        id: "mem-2",
+        cardStatus: "active",
+        cardNumber: "UMCLIB-2026-0002",
+        cardExpiresAt: "2099-12-31T00:00:00.000Z",
+        user: { name: "Mahasiswa B" },
+      });
+      (db.select as any).mockReturnValueOnce({
+        from: vi.fn().mockReturnValue({
+          innerJoin: vi.fn().mockReturnValue({
+            where: vi.fn().mockResolvedValue([]),
+          }),
+        }),
+      });
+      (db.query.loans.findMany as any).mockResolvedValueOnce([]);
+      (db.query.items.findFirst as any).mockResolvedValueOnce({
+        id: "item-locked",
+        itemCode: "S-2026-00001-c1",
+        status: "available",
+        bibliographyId: "bib-1",
+        collectionType: { code: "S", canBeBorrowed: true },
+        bibliography: { collectionType: { code: "S", canBeBorrowed: true } },
+      });
+      (db.transaction as any).mockImplementationOnce(async (cb: any) => {
+        const tx = createTxForStockSync(1, {
+          lockedItem: {
+            id: "item-locked",
+            itemCode: "S-2026-00001-c1",
+            status: "available",
+            bibliographyId: "bib-1",
+          },
+          conflictingLoans: [
+            {
+              id: "loan-pending-1",
+              itemId: "item-locked",
+              status: "pending",
+              memberId: "mem-1",
+            },
+          ],
+        });
+        return cb(tx);
+      });
+
+      await expect(
+        loanService.createDirectLoan("staff-1", {
+          memberIdentifier: "22010200",
+          itemIdentifier: "S-2026-00001-c1",
+        })
+      ).rejects.toThrowError(/sedang dalam proses peminjaman|dipinjam/i);
     });
   });
 });
