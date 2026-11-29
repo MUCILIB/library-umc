@@ -36,6 +36,7 @@ vi.mock("../../../db/schema", () => ({
 vi.mock("../../notification/service/notification.service", () => ({
   NotificationService: class {
     sendLoansNotification = vi.fn().mockResolvedValue(undefined);
+    sendBookingCanceledNotification = vi.fn().mockResolvedValue(undefined);
   },
 }));
 

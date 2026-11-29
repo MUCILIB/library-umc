@@ -5,6 +5,12 @@ import { LoanController } from "../controller/loan.controller";
 import { LoanService } from "../service/loan.service";
 import { MemberService } from "../../member/service/member.service";
 
+vi.mock("../../audit/service/audit.service", () => ({
+  default: {
+    createLog: vi.fn().mockResolvedValue(undefined),
+  },
+}));
+
 // ============================================================
 // SETUP: Express App Palsu untuk Controller Testing
 // ============================================================
