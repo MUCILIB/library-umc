@@ -142,14 +142,14 @@ Standarisasi penamaan seluruh file unduhan & lampiran bukti menggunakan format k
 Mode simulasi interaktif *"Kartu Menempel di Scanner"* pada halaman `/absensi` beserta mekanisme *auto-detect* real-time yang otomatis mengenali dan menampilkan **NIM / No. Kartu**, **Nama Lengkap**, dan **Program Studi** pemustaka ketika kartu dipindai/disimulasikan.
 
 **Acceptance criteria:**
-- [ ] **Backend Lookup Endpoint Ringan (`guest.route.ts`, `guest.controller.ts`, `guest.service.ts`):**
+- [x] **Backend Lookup Endpoint Ringan (`guest.route.ts`, `guest.controller.ts`, `guest.service.ts`):**
   - Sediakan endpoint `GET /api/guests/lookup?identifier=<nim_or_card>` (dilindungi rate limiter) yang mengembalikan profil aman (`name`, `nim`, `cardNumber`, `prodi`, `faculty`, `cardStatus`) tanpa langsung mencatat check-in.
-- [ ] **Auto-Detect pada Input Scanner di `Absensi.tsx`:**
+- [x] **Auto-Detect pada Input Scanner di `Absensi.tsx`:**
   - Ketika pengguna menempelkan kartu pada USB HID scanner (atau mengetik/scan NIM/No. Kartu lengkap), sistem otomatis memanggil lookup dan mengisi **Nama Lengkap** serta **Program Studi** secara real-time di UI sebelum/saat check-in diproses.
-- [ ] **Mode Simulasi "Kartu Menempel di Scanner" (`Absensi.tsx`):**
+- [x] **Mode Simulasi "Kartu Menempel di Scanner" (`Absensi.tsx`):**
   - Tambahkan tombol/panel toggle **"Simulasi Barcode Scanner"** yang rapi di halaman `/absensi`.
   - Pengguna dapat memilih kartu simulasi (Mahasiswa / Dosen / input nomor kartu uji coba), melihat visual animasi kartu menempel ke pembaca barcode/RFID, lalu kartu otomatis terdeteksi (**NIM, Nama, Prodi** langsung terisi), membunyikan suara beep konfirmasi, dan mencatat kehadiran via `POST /api/guests/scan`.
-- [ ] **Pengujian (`Absensi.test.tsx`, `guest.service.test.ts`):**
+- [x] **Pengujian (`Absensi.test.tsx`, `guest.service.test.ts`):**
   - Verifikasi lookup mengembalikan NIM, Nama, dan Prodi, serta UI mode simulasi berhasil mendeteksi kartu dan mencatat absen.
 
 **Files likely touched:**

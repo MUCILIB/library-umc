@@ -235,6 +235,29 @@ router.post(
 
 /**
  * @swagger
+ * /guests/lookup:
+ *   get:
+ *     summary: Read-only lookup profil anggota untuk auto-detect kiosk scanner
+ *     tags: [Guests]
+ *     parameters:
+ *       - in: query
+ *         name: identifier
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: NIM, NIDN, atau Nomor Kartu Anggota
+ *     responses:
+ *       200:
+ *         description: Member profile retrieved without recording check-in
+ *       404:
+ *         description: Member not found
+ *       400:
+ *         description: Missing identifier parameter
+ */
+router.get("/guests/lookup", guestCheckinLimiter, guestController.lookupMember);
+
+/**
+ * @swagger
  * /guests/scan:
  *   post:
  *     summary: Kiosk scan presensi member

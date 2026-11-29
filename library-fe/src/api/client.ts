@@ -863,6 +863,17 @@ export const exportApi = {
 // Guest / Presensi Kiosk API
 // ==========================================
 
+export interface GuestLookupResponse {
+  memberId: string;
+  name: string;
+  nim?: string | null;
+  cardNumber?: string | null;
+  prodi: string;
+  faculty: string;
+  cardStatus?: string;
+  memberType?: string;
+}
+
 export interface GuestScanResponse {
   id: string;
   memberId: string;
@@ -886,6 +897,11 @@ export interface NonMemberGuestPayload {
 }
 
 export const guestApi = {
+  lookup: (identifier: string) =>
+    apiFetch<GuestLookupResponse>(
+      `/api/guests/lookup?identifier=${encodeURIComponent(identifier)}`
+    ),
+
   scan: (memberIdentifier: string) =>
     apiFetch<GuestScanResponse>("/api/guests/scan", {
       method: "POST",

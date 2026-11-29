@@ -170,13 +170,175 @@ export class GuestService {
     }
   }
 
+  private async resolveMemberProfileByIdentifier(rawIdentifier: string) {
+    const trimmed = normalizeScanIdentifier(rawIdentifier);
+    if (!trimmed) {
+      return { error: "empty" as const };
+    }
+
+    const isUUID = UUID_REGEX.test(trimmed);
+    const memberLookups = [
+      eq(members.cardNumber, trimmed),
+      eq(members.nimNidn, trimmed),
+      sql`LOWER(${members.cardNumber}) = LOWER(${trimmed})`,
+      sql`LOWER(${members.nimNidn}) = LOWER(${trimmed})`,
+    ];
+    if (isUUID) {
+      memberLookups.push(eq(members.id, trimmed));
+    }
+
+    // 1. Cari di tabel members berdasarkan cardNumber, nimNidn, atau id (UUID)
+    let memberRecord = await db.query.members.findFirst({
+      where: and(or(...memberLookups), isNull(members.deletedAt)),
+      with: {
+        user: true,
+      },
+    });
+
+    // 2. Jika belum ketemu, cari via Users (email atau id)
+    if (!memberRecord) {
+      const userRecord = await db.query.Users.findFirst({
+        where: or(
+          sql`LOWER(${Users.email}) = LOWER(${trimmed})`,
+          eq(Users.id, trimmed)
+        ),
+      });
+
+      if (userRecord) {
+        memberRecord = await db.query.members.findFirst({
+          where: and(
+            eq(members.userId, userRecord.id),
+            isNull(members.deletedAt)
+          ),
+          with: {
+            user: true,
+          },
+        });
+      }
+    }
+
+    if (!memberRecord) {
+      return { error: "not_found" as const };
+    }
+
+    const userName = memberRecord.user?.name || "Anggota Perpustakaan";
+    const userEmail = memberRecord.user?.email || null;
+    const rawFaculty = memberRecord.faculty || null;
+    const explicitProdi =
+      (memberRecord as any).major ||
+      (memberRecord as any).studyProgram ||
+      (memberRecord as any).prodi ||
+      null;
+
+    // Cari relasi Fakultas jika ada
+    let facultyId: number | null = null;
+    let facultyName: string | null = rawFaculty;
+    if (rawFaculty) {
+      const fac = await db.query.faculties.findFirst({
+        where: and(
+          or(
+            eq(faculties.name, rawFaculty),
+            sql`LOWER(${faculties.name}) = LOWER(${rawFaculty})`,
+            eq(faculties.code, rawFaculty)
+          ),
+          isNull(faculties.deletedAt)
+        ),
+      });
+      if (fac) {
+        facultyId = fac.id;
+        facultyName = fac.name;
+      }
+    }
+
+    // Jika rawFaculty ternyata berisi nama Program Studi, resolve nama Prodi & Fakultasnya
+    let prodiName: string | null = explicitProdi;
+    if (!prodiName && rawFaculty && (db.query as any).studyPrograms?.findFirst) {
+      const matchedSp = await db.query.studyPrograms.findFirst({
+        where: and(
+          or(
+            eq(studyPrograms.name, rawFaculty),
+            sql`LOWER(${studyPrograms.name}) = LOWER(${rawFaculty})`,
+            eq(studyPrograms.code, rawFaculty)
+          ),
+          isNull(studyPrograms.deletedAt)
+        ),
+        with: { faculty: true },
+      });
+      if (matchedSp) {
+        prodiName = matchedSp.name;
+        if (!facultyId && matchedSp.facultyId) {
+          facultyId = matchedSp.facultyId;
+          facultyName = matchedSp.faculty?.name || facultyName;
+        }
+      }
+    }
+
+    return {
+      error: null,
+      trimmed,
+      memberRecord,
+      userName,
+      userEmail,
+      facultyId,
+      facultyName,
+      prodiName: prodiName || facultyName || "-",
+    };
+  }
+
+  /**
+   * Read-only Member Lookup untuk auto-detect & simulasi scanner di kiosk /absensi
+   */
+  async lookupMember(identifier: string): Promise<ServiceResponse<any>> {
+    try {
+      const resolved = await this.resolveMemberProfileByIdentifier(identifier);
+      if (resolved.error === "empty") {
+        return {
+          success: false,
+          message: "Identifier kartu atau NIM wajib diisi",
+          data: null,
+        };
+      }
+      if (resolved.error === "not_found") {
+        return {
+          success: false,
+          code: "not_found",
+          message: "Data anggota tidak ditemukan",
+          data: null,
+        };
+      }
+
+      const { memberRecord, userName, facultyName, prodiName } = resolved;
+      return {
+        success: true,
+        message: "Identitas anggota ditemukan",
+        data: {
+          memberId: memberRecord.id,
+          name: userName,
+          nim: memberRecord.nimNidn || null,
+          cardNumber: memberRecord.cardNumber || null,
+          prodi: prodiName || "-",
+          faculty: facultyName || "-",
+          cardStatus: memberRecord.cardStatus,
+          memberType: memberRecord.memberType || "student",
+        },
+      };
+    } catch (err) {
+      console.error("[GuestService] Error looking up member:", err);
+      return {
+        success: false,
+        message: "Gagal memeriksa identitas anggota",
+        data: null,
+      };
+    }
+  }
+
   /**
    * Kiosk Scan: Scan Member Card (KTM / Barcode / QR / NIM / Email / Member UUID)
    */
   async scanMember(memberIdentifier: string): Promise<ServiceResponse<any>> {
     try {
-      const trimmed = normalizeScanIdentifier(memberIdentifier);
-      if (!trimmed) {
+      const resolved = await this.resolveMemberProfileByIdentifier(memberIdentifier);
+      if (resolved.error === "empty") {
         return {
           success: false,
           message: "Identifier kartu atau NIM tidak boleh kosong",
@@ -184,52 +346,8 @@ export class GuestService {
         };
       }
 
-      const isUUID = UUID_REGEX.test(trimmed);
-      const memberLookups = [
-        eq(members.cardNumber, trimmed),
-        eq(members.nimNidn, trimmed),
-        sql`LOWER(${members.cardNumber}) = LOWER(${trimmed})`,
-        sql`LOWER(${members.nimNidn}) = LOWER(${trimmed})`
-      ];
-      if (isUUID) {
-        memberLookups.push(eq(members.id, trimmed));
-      }
-
-      // 1. Cari di tabel members berdasarkan cardNumber, nimNidn, atau id (UUID)
-      let memberRecord = await db.query.members.findFirst({
-        where: and(
-          or(...memberLookups),
-          isNull(members.deletedAt)
-        ),
-        with: {
-          user: true
-        }
-      });
-
-      // 2. Jika belum ketemu, cari via Users (email atau id atau nama)
-      if (!memberRecord) {
-        const userRecord = await db.query.Users.findFirst({
-          where: or(
-            sql`LOWER(${Users.email}) = LOWER(${trimmed})`,
-            eq(Users.id, trimmed)
-          )
-        });
-
-        if (userRecord) {
-          memberRecord = await db.query.members.findFirst({
-            where: and(
-              eq(members.userId, userRecord.id),
-              isNull(members.deletedAt)
-            ),
-            with: {
-              user: true
-            }
-          });
-        }
-      }
-
       // 3. Jika tidak ditemukan sama sekali, kembalikan 404 / 'not_found'
-      if (!memberRecord) {
+      if (resolved.error === "not_found") {
         return {
           success: false,
           code: "not_found",
@@ -238,29 +356,7 @@ export class GuestService {
         };
       }
 
-      const userName = memberRecord.user?.name || "Anggota Perpustakaan";
-      const userEmail = memberRecord.user?.email || null;
-      const userFaculty = memberRecord.faculty || null;
-
-      // Cari relasi Fakultas jika nama fakultas ada
-      let facultyId: number | null = null;
-      let facultyName: string | null = userFaculty;
-      if (userFaculty) {
-        const fac = await db.query.faculties.findFirst({
-          where: and(
-            or(
-              eq(faculties.name, userFaculty),
-              sql`LOWER(${faculties.name}) = LOWER(${userFaculty})`,
-              eq(faculties.code, userFaculty)
-            ),
-            isNull(faculties.deletedAt)
-          )
-        });
-        if (fac) {
-          facultyId = fac.id;
-          facultyName = fac.name;
-        }
-      }
+      const { trimmed, memberRecord, userName, userEmail, facultyId, facultyName, prodiName } = resolved;
 
       // Cek apakah member sudah scan hari ini (mencegah duplikasi tak sengaja)
       const today = new Date();
@@ -283,7 +379,9 @@ export class GuestService {
             memberId: memberRecord.id,
             name: userName,
             email: userEmail,
-            prodi: existingLog.major || facultyName || "-",
+            prodi: existingLog.major && existingLog.major !== "UMC Member"
+            ? existingLog.major
+            : prodiName || facultyName || "-",
             faculty: existingLog.faculty || facultyName || "-",
             timestamp: existingLog.visitDate,
             cardNumber: memberRecord.cardNumber,
@@ -303,7 +401,7 @@ export class GuestService {
           identifier: memberRecord.nimNidn || memberRecord.cardNumber || trimmed,
           faculty: facultyName,
           facultyId: facultyId,
-          major: facultyName || "UMC Member",
+          major: prodiName && prodiName !== "-" ? prodiName : facultyName || "UMC Member",
           type: "member",
           visitDate: new Date()
         })

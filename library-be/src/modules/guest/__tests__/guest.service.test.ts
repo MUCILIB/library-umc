@@ -244,4 +244,53 @@ describe("GuestService - Kiosk Scan & Non-Member", () => {
       expect(res.data?.type).toBe("non-member");
     });
   });
+
+  describe("lookupMember (Ticket 5)", () => {
+    it("mengembalikan profil aman member (NIM, Nama, Prodi, Fakultas) tanpa mencatat log kunjungan", async () => {
+      vi.mocked(db.query.members.findFirst).mockResolvedValue({
+        id: "mem-77",
+        cardNumber: "UMCLIB-2026-0077",
+        nimNidn: "230511077",
+        faculty: "Teknik Informatika",
+        cardStatus: "active",
+        memberType: "student",
+        user: {
+          name: "Nadia Putri",
+          email: "nadia@umc.ac.id",
+        },
+      } as any);
+      vi.mocked(db.query.faculties.findFirst).mockResolvedValue(null as any);
+      vi.mocked(db.query.studyPrograms.findFirst).mockResolvedValue({
+        id: 1,
+        name: "Teknik Informatika",
+        facultyId: 3,
+        faculty: { name: "Fakultas Teknik" },
+      } as any);
+
+      const res = await guestService.lookupMember("230511077");
+      expect(res.success).toBe(true);
+      expect(res.data).toEqual({
+        memberId: "mem-77",
+        name: "Nadia Putri",
+        nim: "230511077",
+        cardNumber: "UMCLIB-2026-0077",
+        prodi: "Teknik Informatika",
+        faculty: "Fakultas Teknik",
+        cardStatus: "active",
+        memberType: "student",
+      });
+      expect(res.data).not.toHaveProperty("email");
+      expect(db.insert).not.toHaveBeenCalled();
+    });
+
+    it("mengembalikan not_found ketika kartu/NIM tidak ditemukan", async () => {
+      vi.mocked(db.query.members.findFirst).mockResolvedValue(undefined as any);
+      vi.mocked(db.query.Users.findFirst).mockResolvedValue(undefined as any);
+
+      const res = await guestService.lookupMember("99999999");
+      expect(res.success).toBe(false);
+      expect(res.code).toBe("not_found");
+      expect(res.data).toBeNull();
+    });
+  });
 });
