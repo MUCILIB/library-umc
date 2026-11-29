@@ -136,6 +136,122 @@ describe("LoanController Unit Tests", () => {
       expect(response.status).toBe(400);
       expect(response.body.message).toContain("Profil member belum tersedia");
     });
+
+    it("harus return 400 jika dueDate dimanipulasi ke 2077 tanpa mengirim loanDate (bypass proxy)", async () => {
+      vi.spyOn(
+        MemberService.prototype,
+        "getBorrowEligibilityByUserId",
+      ).mockResolvedValueOnce({
+        success: true,
+        message: "Eligible",
+        data: { memberId: "member-1", cardStatus: "active", cardNumber: "UMCLIB-001" },
+      } as any);
+      vi.spyOn(LoanService.prototype, "requestLoan").mockResolvedValueOnce({ id: "loan-1" } as any);
+
+      const response = await request(app)
+        .post("/loans/request")
+        .send({ bibliographyId: "biblio-abc", dueDate: "2077-12-31" });
+
+      expect(response.status).toBe(400);
+      expect(response.body.message).toBe("Validation Error");
+    });
+
+    it("harus return 400 jika loanDate dimanipulasi ke masa lalu (2000-01-01)", async () => {
+      vi.spyOn(
+        MemberService.prototype,
+        "getBorrowEligibilityByUserId",
+      ).mockResolvedValueOnce({
+        success: true,
+        message: "Eligible",
+        data: { memberId: "member-1", cardStatus: "active", cardNumber: "UMCLIB-001" },
+      } as any);
+      vi.spyOn(LoanService.prototype, "requestLoan").mockResolvedValueOnce({ id: "loan-1" } as any);
+
+      const response = await request(app)
+        .post("/loans/request")
+        .send({
+          bibliographyId: "biblio-abc",
+          loanDate: "2000-01-01",
+          dueDate: "2000-01-08",
+        });
+
+      expect(response.status).toBe(400);
+      expect(response.body.message).toBe("Validation Error");
+    });
+
+    it("harus return 400 jika format tanggal tidak valid secara kalender (2026-02-30)", async () => {
+      vi.spyOn(
+        MemberService.prototype,
+        "getBorrowEligibilityByUserId",
+      ).mockResolvedValueOnce({
+        success: true,
+        message: "Eligible",
+        data: { memberId: "member-1", cardStatus: "active", cardNumber: "UMCLIB-001" },
+      } as any);
+      vi.spyOn(LoanService.prototype, "requestLoan").mockResolvedValueOnce({ id: "loan-1" } as any);
+
+      const response = await request(app)
+        .post("/loans/request")
+        .send({
+          bibliographyId: "biblio-abc",
+          loanDate: "2026-02-30",
+        });
+
+      expect(response.status).toBe(400);
+      expect(response.body.message).toBe("Validation Error");
+    });
+
+    it("harus mensanitasi tag HTML dan payload XSS pada parameter notes sebelum diteruskan ke service", async () => {
+      vi.spyOn(
+        MemberService.prototype,
+        "getBorrowEligibilityByUserId",
+      ).mockResolvedValueOnce({
+        success: true,
+        message: "Eligible",
+        data: { memberId: "member-1", cardStatus: "active", cardNumber: "UMCLIB-001" },
+      } as any);
+
+      const spy = vi.spyOn(LoanService.prototype, "requestLoan").mockResolvedValueOnce({
+        id: "loan-safe",
+        status: "pending",
+      } as any);
+
+      const response = await request(app)
+        .post("/loans/request")
+        .send({
+          bibliographyId: "biblio-abc",
+          notes: 'Pinjam <script>alert("xss")</script> <img src=x onerror=alert(1)> segera',
+        });
+
+      expect(response.status).toBe(200);
+      const passedNotes = spy.mock.calls[0]?.[4];
+      expect(passedNotes).toBeDefined();
+      expect(passedNotes).not.toContain("<script>");
+      expect(passedNotes).not.toContain("<");
+      expect(passedNotes).not.toContain(">");
+    });
+
+    it("harus return 400 jika panjang notes melebihi 500 karakter", async () => {
+      vi.spyOn(
+        MemberService.prototype,
+        "getBorrowEligibilityByUserId",
+      ).mockResolvedValueOnce({
+        success: true,
+        message: "Eligible",
+        data: { memberId: "member-1", cardStatus: "active", cardNumber: "UMCLIB-001" },
+      } as any);
+      vi.spyOn(LoanService.prototype, "requestLoan").mockResolvedValueOnce({ id: "loan-1" } as any);
+
+      const response = await request(app)
+        .post("/loans/request")
+        .send({
+          bibliographyId: "biblio-abc",
+          notes: "a".repeat(501),
+        });
+
+      expect(response.status).toBe(400);
+      expect(response.body.message).toBe("Validation Error");
+    });
   });
 
   // ==========================================================
@@ -166,14 +282,14 @@ describe("LoanController Unit Tests", () => {
     });
 
     // 🔴 RED CASE: Pinjaman tidak ditemukan → service throw Error
-    it("harus return 500 dengan pesan error jika pinjaman tidak ditemukan", async () => {
+    it("harus return 400 dengan pesan error jika pinjaman tidak ditemukan", async () => {
       vi.spyOn(LoanService.prototype, "approveLoan").mockRejectedValueOnce(
         new Error("Data peminjaman tidak ditemukan"),
       );
 
       const response = await request(app).post("/loans/loan-tidak-ada/approve");
 
-      expect(response.status).toBe(500);
+      expect(response.status).toBe(400);
       expect(response.body.message).toBe("Data peminjaman tidak ditemukan");
     });
   });

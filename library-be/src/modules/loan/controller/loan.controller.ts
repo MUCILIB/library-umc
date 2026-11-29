@@ -101,6 +101,8 @@ export class LoanController {
           error.message.includes("dipesan") ||
           error.message.includes("setelah tanggal") ||
           error.message.includes("tidak valid") ||
+          error.message.includes("masa lalu") ||
+          error.message.includes("saat ini") ||
           error.message.includes("maksimal adalah 7"))
       ) {
         return sendError(res, error.message, 400);
@@ -146,7 +148,12 @@ export class LoanController {
           error.message.includes("kuota maksimal") ||
           error.message.includes("terlambat") ||
           error.message.includes("tidak tersedia") ||
-          error.message.includes("sedang berstatus"))
+          error.message.includes("sedang berstatus") ||
+          error.message.includes("tidak valid") ||
+          error.message.includes("masa lalu") ||
+          error.message.includes("saat ini") ||
+          error.message.includes("setelah tanggal") ||
+          error.message.includes("maksimal adalah 7"))
       ) {
         return sendError(res, error.message, 400);
       }

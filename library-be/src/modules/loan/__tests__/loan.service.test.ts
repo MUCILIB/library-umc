@@ -2,6 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LoanService } from "../service/loan.service";
 import { db } from "../../../db";
 import reservationService from "../../reservation/service/reservation.service";
+import {
+  addJakartaCalendarDays,
+  getJakartaTodayStr,
+} from "../validation/loan.validation";
 
 vi.mock("../../../db", () => ({
   db: {
@@ -179,12 +183,13 @@ describe("LoanService Unit Tests", () => {
         collectionType: { code: "S", canBeBorrowed: true }
       });
 
+      const todayWib = getJakartaTodayStr();
       await expect(
         loanService.requestLoan(
           "member-1",
           "collection-1",
-          "2026-05-01",
-          "2026-05-15" // 14 hari
+          todayWib,
+          addJakartaCalendarDays(todayWib, 14) // 14 hari
         )
       ).rejects.toThrowError("Durasi peminjaman mandiri maksimal adalah 7 hari.");
     });
@@ -202,12 +207,13 @@ describe("LoanService Unit Tests", () => {
         collectionType: { code: "S", canBeBorrowed: true }
       });
 
+      const todayWib = getJakartaTodayStr();
       await expect(
         loanService.requestLoan(
           "member-1",
           "collection-1",
-          "2026-05-10",
-          "2026-05-05"
+          todayWib,
+          addJakartaCalendarDays(todayWib, -5)
         )
       ).rejects.toThrowError("Tanggal jatuh tempo harus setelah tanggal peminjaman.");
     });
@@ -627,14 +633,50 @@ describe("LoanService Unit Tests", () => {
         bibliography: { collectionType: { code: "S", canBeBorrowed: true } },
       });
 
+      const todayWib = getJakartaTodayStr();
       await expect(
         loanService.createDirectLoan("staff-1", {
           memberIdentifier: "22010199",
           itemIdentifier: "S-2026-00001-c1",
-          loanDate: "2026-11-01",
-          dueDate: "2026-11-15",
+          loanDate: todayWib,
+          dueDate: addJakartaCalendarDays(todayWib, 14),
         })
       ).rejects.toThrowError("Durasi peminjaman di tempat maksimal adalah 7 hari.");
+    });
+
+    it("menolak peminjaman di tempat jika loanDate berada di masa lalu", async () => {
+      (db.query.members.findFirst as any).mockResolvedValueOnce({
+        id: "mem-1",
+        cardStatus: "active",
+        cardNumber: "UMCLIB-2026-0001",
+        cardExpiresAt: "2099-12-31T00:00:00.000Z",
+        user: { name: "Mahasiswa A" },
+      });
+      (db.select as any).mockReturnValueOnce({
+        from: vi.fn().mockReturnValue({
+          innerJoin: vi.fn().mockReturnValue({
+            where: vi.fn().mockResolvedValue([]),
+          }),
+        }),
+      });
+      (db.query.loans.findMany as any).mockResolvedValueOnce([]);
+      (db.query.items.findFirst as any).mockResolvedValueOnce({
+        id: "item-1",
+        itemCode: "S-2026-00001-c1",
+        status: "available",
+        bibliographyId: "bib-1",
+        collectionType: { code: "S", canBeBorrowed: true },
+        bibliography: { collectionType: { code: "S", canBeBorrowed: true } },
+      });
+
+      await expect(
+        loanService.createDirectLoan("staff-1", {
+          memberIdentifier: "22010199",
+          itemIdentifier: "S-2026-00001-c1",
+          loanDate: "2020-01-01",
+          dueDate: "2020-01-05",
+        })
+      ).rejects.toThrowError(/masa lalu/i);
     });
 
     it("menolak peminjaman di tempat jika eksemplar berstatus maintenance", async () => {
@@ -773,6 +815,73 @@ describe("LoanService Unit Tests", () => {
           "item-ok"
         )
       ).rejects.toThrowError(/melebihi tanggal saat ini/i);
+    });
+
+    it("menolak requestLoan jika tanggal peminjaman berada di masa lalu (misal 2000-01-01)", async () => {
+      mockSelectCounts([0, 0, 1]);
+      (db.query.items.findFirst as any)
+        .mockResolvedValueOnce({
+          id: "item-ok",
+          itemCode: "S-2026-10001-c1",
+          bibliographyId: "bib-1",
+          status: "available",
+        })
+        .mockResolvedValueOnce({
+          id: "item-ok",
+          collectionType: { canBeBorrowed: true, code: "S" },
+        });
+      (db.query.loans.findFirst as any).mockResolvedValueOnce(null);
+      (db.query.bibliographies.findFirst as any).mockResolvedValueOnce({
+        id: "bib-1",
+        collectionType: { canBeBorrowed: true, code: "S" },
+      });
+
+      await expect(
+        loanService.requestLoan(
+          "member-1",
+          "bib-1",
+          "2000-01-01",
+          "2000-01-08",
+          undefined,
+          "item-ok"
+        )
+      ).rejects.toThrowError(/masa lalu/i);
+    });
+
+    it("mensanitasi payload XSS pada notes saat requestLoan menyimpan ke database", async () => {
+      mockSelectCounts([0, 0, 1]);
+      (db.query.items.findFirst as any).mockResolvedValue({
+        id: "item-1",
+        status: "available",
+        collectionType: { code: "S", canBeBorrowed: true },
+      });
+      (db.query.bibliographies.findFirst as any).mockResolvedValue({
+        id: "collection-1",
+        collectionType: { code: "S", canBeBorrowed: true },
+      });
+      const valuesMock = vi.fn().mockReturnValue({
+        returning: vi.fn().mockResolvedValue([
+          {
+            id: "loan-xss",
+            memberId: "member-1",
+            itemId: "item-1",
+            status: "pending",
+          },
+        ]),
+      });
+      (db.insert as any).mockReturnValueOnce({ values: valuesMock });
+
+      await loanService.requestLoan(
+        "member-1",
+        "collection-1",
+        undefined,
+        undefined,
+        '<script>alert("xss")</script>Catatan penting'
+      );
+
+      const insertedValues = valuesMock.mock.calls[0][0];
+      expect(insertedValues.notes).not.toContain("<script>");
+      expect(insertedValues.notes).toContain("Catatan penting");
     });
   });
 });

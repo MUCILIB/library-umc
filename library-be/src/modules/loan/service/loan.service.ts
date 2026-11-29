@@ -19,6 +19,10 @@ import { ROLES } from "../../../utils/auth-types";
 import { syncCollectionAvailableStock } from "../../shared/utils/stock-sync";
 import PDFDocument from "pdfkit";
 import { Response } from "express";
+import {
+  sanitizePlainTextNote,
+  validateLoanDatesWindow,
+} from "../validation/loan.validation";
 
 const notificationService = new NotificationService();
 
@@ -195,34 +199,17 @@ export class LoanService {
     const token = crypto.randomBytes(16).toString("hex");
     const expiresAt = new Date(Date.now() + 20 * 60 * 1000); // 20 menit
 
-    const todayStrJakarta = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
-    const finalLoanDate = reqLoanDate || todayStrJakarta;
-    const startDate = new Date(finalLoanDate);
-    if (isNaN(startDate.getTime())) {
-      throw new Error("Format tanggal peminjaman tidak valid.");
-    }
-    if (finalLoanDate.slice(0, 10) > todayStrJakarta) {
-      throw new Error("Tanggal peminjaman tidak boleh melebihi tanggal saat ini.");
+    const dateCheck = validateLoanDatesWindow({
+      loanDate: reqLoanDate,
+      dueDate: reqDueDate,
+      defaultDurationDays: 7,
+      isDirectLoan: false,
+    });
+    if (!dateCheck.ok) {
+      throw new Error(dateCheck.message);
     }
 
-    let finalDueDate = reqDueDate;
-    if (!finalDueDate) {
-      finalDueDate = new Date(startDate.getTime() + 7 * 24 * 60 * 60 * 1000)
-        .toISOString()
-        .split("T")[0];
-    } else {
-      const dueDateObj = new Date(finalDueDate);
-      if (isNaN(dueDateObj.getTime())) {
-        throw new Error("Format tanggal jatuh tempo tidak valid.");
-      }
-      const diffDays = Math.ceil((dueDateObj.getTime() - startDate.getTime()) / (1000 * 3600 * 24));
-      if (diffDays < 1) {
-        throw new Error("Tanggal jatuh tempo harus setelah tanggal peminjaman.");
-      }
-      if (diffDays > 7) {
-        throw new Error("Durasi peminjaman mandiri maksimal adalah 7 hari.");
-      }
-    }
+    const sanitizedNotes = sanitizePlainTextNote(notes);
 
     const [loan] = await db
       .insert(loans)
@@ -230,9 +217,9 @@ export class LoanService {
         memberId,
         itemId: item.id, // Gunakan itemId yang available
         status: "pending",
-        loanDate: finalLoanDate,
-        dueDate: finalDueDate,
-        notes: notes || null,
+        loanDate: dateCheck.loanDate,
+        dueDate: dateCheck.dueDate,
+        notes: sanitizedNotes,
         verificationToken: token,
         verificationExpiresAt: expiresAt
       })
@@ -447,34 +434,17 @@ export class LoanService {
 
     // Hitung tanggal peminjaman dan jatuh tempo (maksimal 7 hari standar)
     const durationDays = payload.durationDays && payload.durationDays > 0 ? Math.min(payload.durationDays, 7) : 7;
-    const todayStrJakarta = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
-    const finalLoanDate = payload.loanDate || todayStrJakarta;
-    const startDate = new Date(finalLoanDate);
-    if (isNaN(startDate.getTime())) {
-      throw new Error("Format tanggal peminjaman tidak valid.");
-    }
-    if (finalLoanDate.slice(0, 10) > todayStrJakarta) {
-      throw new Error("Tanggal peminjaman tidak boleh melebihi tanggal saat ini.");
+    const directDateCheck = validateLoanDatesWindow({
+      loanDate: payload.loanDate,
+      dueDate: payload.dueDate,
+      defaultDurationDays: durationDays,
+      isDirectLoan: true,
+    });
+    if (!directDateCheck.ok) {
+      throw new Error(directDateCheck.message);
     }
 
-    let finalDueDate = payload.dueDate;
-    if (!finalDueDate) {
-      finalDueDate = new Date(startDate.getTime() + durationDays * 24 * 60 * 60 * 1000)
-        .toISOString()
-        .split("T")[0];
-    } else {
-      const dueDateObj = new Date(finalDueDate);
-      if (isNaN(dueDateObj.getTime())) {
-        throw new Error("Format tanggal jatuh tempo tidak valid.");
-      }
-      const diffDays = Math.ceil((dueDateObj.getTime() - startDate.getTime()) / (1000 * 3600 * 24));
-      if (diffDays < 1) {
-        throw new Error("Tanggal jatuh tempo harus setelah tanggal peminjaman.");
-      }
-      if (diffDays > 7) {
-        throw new Error("Durasi peminjaman di tempat maksimal adalah 7 hari.");
-      }
-    }
+    const sanitizedDirectNotes = sanitizePlainTextNote(payload.notes);
 
     // Eksekusi transaksi langsung status approved
     const createdLoan = await db.transaction(async (tx) => {
@@ -485,9 +455,9 @@ export class LoanService {
           itemId: item.id,
           status: "approved",
           approvedBy: staffUserId,
-          loanDate: finalLoanDate,
-          dueDate: finalDueDate,
-          notes: payload.notes || "Peminjaman langsung di tempat oleh petugas perpustakaan",
+          loanDate: directDateCheck.loanDate,
+          dueDate: directDateCheck.dueDate,
+          notes: sanitizedDirectNotes || "Peminjaman langsung di tempat oleh petugas perpustakaan",
           verificationToken: null,
           verificationExpiresAt: null
         })
@@ -809,7 +779,7 @@ export class LoanService {
         returnStaffName: staffName,
         returnStaffSignature: signature,
         returnReceiptNo: receiptNo,
-        notes: options.notes || loan.notes,
+        notes: sanitizePlainTextNote(options.notes) ?? loan.notes,
         updatedAt: new Date()
       }).where(eq(loans.id, loan.id));
 
