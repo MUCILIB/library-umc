@@ -162,6 +162,19 @@ async function runPendingMigrations() {
     console.warn("[Database] loan_single_active_item_idx initialization warning:", loanIdxErr);
   }
 
+  // Ensure export tracking columns exist on bibliographies and items
+  try {
+    const { sql } = await import("drizzle-orm");
+    await db.execute(sql`
+      ALTER TABLE "bibliographies" ADD COLUMN IF NOT EXISTS "last_exported_at" timestamp;
+      ALTER TABLE "bibliographies" ADD COLUMN IF NOT EXISTS "export_count" integer DEFAULT 0 NOT NULL;
+      ALTER TABLE "items" ADD COLUMN IF NOT EXISTS "last_exported_at" timestamp;
+      ALTER TABLE "items" ADD COLUMN IF NOT EXISTS "export_count" integer DEFAULT 0 NOT NULL;
+    `);
+  } catch (exportTrackErr) {
+    console.warn("[Database] export tracking columns initialization warning:", exportTrackErr);
+  }
+
   // Ensure collection_types columns & seed default classification (Sirkulasi & Referensi)
   try {
     const { sql } = await import("drizzle-orm");

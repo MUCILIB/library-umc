@@ -6,7 +6,7 @@ import {
   languages, locations, vendors, collectionTypes, faculties, studyPrograms,
   guestLogs, loans, Users, members
 } from "../../../db/schema";
-import { eq, and, isNull, asc, desc, inArray, ilike, gte, lte, or, sql } from "drizzle-orm";
+import { eq, and, isNull, isNotNull, asc, desc, inArray, ilike, gte, lte, or, sql } from "drizzle-orm";
 import PDFDocument from "pdfkit";
 import { Response } from "express";
 import { ensurePdfSpace, renderPdfTable } from "../../../utils/pdf-table";
@@ -44,6 +44,7 @@ export interface ExportFilter {
   categoryId?: number;
   subject?: string;
   status?: string;
+  exportStatus?: "all" | "exported" | "unexported";
   delimiter?: ";" | ",";
 }
 
@@ -103,16 +104,25 @@ function formatDateTime(d: Date | string | null | undefined): string {
 }
 
 async function getFilteredBibliographyIds(filter: ExportFilter): Promise<string[] | null> {
+  const hasExportStatusFilter =
+    filter.exportStatus === "exported" || filter.exportStatus === "unexported";
   const hasFilter = Boolean(
     filter.facultyId ||
     filter.studyProgramId ||
     filter.categoryId ||
     filter.subject ||
-    filter.status
+    filter.status ||
+    hasExportStatusFilter
   );
   if (!hasFilter) return null;
 
   const conditions: any[] = [isNull(bibliographies.deletedAt)];
+
+  if (filter.exportStatus === "unexported") {
+    conditions.push(isNull(bibliographies.lastExportedAt));
+  } else if (filter.exportStatus === "exported") {
+    conditions.push(isNotNull(bibliographies.lastExportedAt));
+  }
 
   if (filter.facultyId) {
     const facultyBibs = await db
@@ -163,6 +173,23 @@ async function getFilteredBibliographyIds(filter: ExportFilter): Promise<string[
 
   const rows = await db.select({ id: bibliographies.id }).from(bibliographies).where(and(...conditions));
   return rows.map((r: any) => r.id);
+}
+
+async function markExportedRecords(
+  table: typeof bibliographies | typeof items,
+  ids: Array<string | undefined | null>
+): Promise<void> {
+  const validIds = ids.filter((id): id is string => typeof id === "string" && id.length > 0);
+  if (validIds.length === 0) return;
+
+  const now = new Date();
+  await db
+    .update(table)
+    .set({
+      lastExportedAt: now,
+      exportCount: sql`COALESCE(${table.exportCount}, 0) + 1`,
+    })
+    .where(inArray(table.id, validIds));
 }
 
 export class ExportService {
@@ -237,7 +264,12 @@ export class ExportService {
       lines.push(columnIndexes.map(index => row[index]).join(delimiter));
     }
 
-    return "\uFEFF" + lines.join("\n");
+    const csv = "\uFEFF" + lines.join("\n");
+    await markExportedRecords(
+      bibliographies,
+      rows.map((bib) => bib.id)
+    );
+    return csv;
   }
 
   async exportItems(filter?: ExportFilter): Promise<string> {
@@ -246,6 +278,12 @@ export class ExportService {
 
     if (filter?.status) {
       itemConditions.push(eq(items.status, filter.status as any));
+    }
+
+    if (filter?.exportStatus === "unexported") {
+      itemConditions.push(isNull(items.lastExportedAt));
+    } else if (filter?.exportStatus === "exported") {
+      itemConditions.push(isNotNull(items.lastExportedAt));
     }
 
     if (filter && (filter.facultyId || filter.studyProgramId || filter.categoryId || filter.subject)) {
@@ -315,7 +353,12 @@ export class ExportService {
       lines.push(row.join(delimiter));
     }
 
-    return "\uFEFF" + lines.join("\n");
+    const csv = "\uFEFF" + lines.join("\n");
+    await markExportedRecords(
+      items,
+      allItems.map((item) => item.id)
+    );
+    return csv;
   }
 
   async exportGuests(filter?: GuestExportFilter): Promise<string> {

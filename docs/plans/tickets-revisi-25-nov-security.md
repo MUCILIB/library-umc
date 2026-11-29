@@ -78,16 +78,16 @@ Mekanisme penguncian baris transaksi PostgreSQL (`SELECT ... FOR UPDATE`), penge
 Pelacakan status ekspor di level database (`lastExportedAt`, `exportCount`) untuk tabel `bibliographies` dan `items`, filter status ekspor pada menu Export Data, serta badge indikator visual di tabel Bibliografi & Item agar pustakawan mengetahui koleksi mana saja yang sudah dan belum ter-export.
 
 **Acceptance criteria:**
-- [ ] **Skema & Migrasi Database (`schema.ts`):**
+- [x] **Skema & Migrasi Database (`schema.ts`):**
   - Tambahkan kolom `lastExportedAt` (timestamp nullable) dan `exportCount` (integer default `0`) pada tabel `bibliographies` dan `items`.
-- [ ] **Backend Filter & Auto-Tracking (`export.service.ts`, `export.controller.ts`):**
+- [x] **Backend Filter & Auto-Tracking (`export.service.ts`, `export.controller.ts`):**
   - Tambahkan parameter query `exportStatus?: "all" | "exported" | "unexported"` pada endpoint `GET /api/export/bibliographies` dan `GET /api/export/items`.
   - Setelah CSV berhasil dibuat untuk baris-baris yang diekspor, perbarui atomik `lastExportedAt = NOW()` dan `exportCount = exportCount + 1` pada ID yang diekspor.
   - Pastikan endpoint list/detail bibliografi dan item mengembalikan field `lastExportedAt` & `exportCount`.
-- [ ] **Frontend UI (`ExportSection.tsx`, `BibliographyTable.tsx`, `ItemTable.tsx`):**
+- [x] **Frontend UI (`ExportSection.tsx`, `BibliographyTable.tsx`, `ItemTable.tsx`):**
   - Tambahkan filter *"Status Export (Semua / Belum Pernah Di-export / Sudah Di-export)"* pada `ExportSection.tsx`.
   - Tampilkan badge status `Sudah Export` (beserta info waktu) atau `Belum Export` pada baris tabel Bibliografi dan Eksemplar.
-- [ ] **Pengujian (`export.service.test.ts`, `ExportSection.test.tsx`):**
+- [x] **Pengujian (`export.service.test.ts`, `ExportSection.test.tsx`):**
   - Filter `unexported` hanya mengembalikan data dengan `lastExportedAt IS NULL`, lalu menandai data tersebut setelah export selesai.
 
 **Files likely touched:**

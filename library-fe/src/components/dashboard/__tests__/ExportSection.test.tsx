@@ -246,4 +246,45 @@ describe("ExportSection", () => {
       expect(screen.getByText("Berhasil Diunduh!")).toBeInTheDocument();
     });
   });
+
+  it("should pass exportStatus filter when exporting unexported or exported data", async () => {
+    (exportApi.downloadBibliographies as ReturnType<typeof vi.fn>).mockResolvedValue(undefined);
+    (exportApi.downloadItems as ReturnType<typeof vi.fn>).mockResolvedValue(undefined);
+    (exportApi.downloadBibliographiesPdf as ReturnType<typeof vi.fn>).mockResolvedValue(undefined);
+
+    render(<ExportSection />);
+    await screen.findByText("Fakultas Teknik");
+
+    const exportStatusSelect = screen.getByLabelText("Filter Status Export");
+    fireEvent.change(exportStatusSelect, { target: { value: "unexported" } });
+
+    fireEvent.click(screen.getByRole("button", { name: /Export Bibliografi/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Unduh Berkas CSV/i }));
+
+    await waitFor(() => {
+      expect(exportApi.downloadBibliographies).toHaveBeenCalledWith(
+        expect.objectContaining({ exportStatus: "unexported" })
+      );
+    });
+
+    fireEvent.change(exportStatusSelect, { target: { value: "exported" } });
+    fireEvent.click(screen.getByRole("button", { name: /Export Item/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Unduh Berkas CSV/i }));
+
+    await waitFor(() => {
+      expect(exportApi.downloadItems).toHaveBeenCalledWith(
+        expect.objectContaining({ exportStatus: "exported" })
+      );
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Cetak Katalog PDF/i }));
+    await waitFor(() => {
+      expect(exportApi.downloadBibliographiesPdf).toHaveBeenCalledWith(
+        expect.objectContaining({ exportStatus: "exported" })
+      );
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Reset Filter/i }));
+    expect(exportStatusSelect).toHaveValue("all");
+  });
 });

@@ -6,6 +6,14 @@ function parseFilter(query: Request["query"]): ExportFilter {
   if (query.format !== undefined && query.format !== "library" && query.format !== "slims") {
     throw new BadRequestError("format must be library or slims");
   }
+  if (
+    query.exportStatus !== undefined &&
+    query.exportStatus !== "all" &&
+    query.exportStatus !== "exported" &&
+    query.exportStatus !== "unexported"
+  ) {
+    throw new BadRequestError("exportStatus must be all, exported, or unexported");
+  }
   const parseNum = (val: unknown) => {
     if (val === undefined || val === null || val === "") return undefined;
     const n = Number(val);
@@ -24,6 +32,10 @@ function parseFilter(query: Request["query"]): ExportFilter {
     categoryId: parseNum(query.categoryId),
     subject: parseStr(query.subject),
     status: parseStr(query.status),
+    exportStatus:
+      query.exportStatus === "exported" || query.exportStatus === "unexported"
+        ? query.exportStatus
+        : "all",
     delimiter: query.delimiter === "," ? "," : ";",
   };
 }

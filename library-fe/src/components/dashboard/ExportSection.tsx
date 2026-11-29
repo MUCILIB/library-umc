@@ -34,6 +34,7 @@ export default function ExportSection() {
   const [studyPrograms, setStudyPrograms] = useState<StudyProgram[]>([]);
   const [selectedFacultyId, setSelectedFacultyId] = useState<string>("");
   const [selectedStudyProgramId, setSelectedStudyProgramId] = useState<string>("");
+  const [selectedExportStatus, setSelectedExportStatus] = useState<"all" | "exported" | "unexported">("all");
 
   const [activeExportType, setActiveExportType] = useState<"bibliography" | "item" | null>(null);
   const [selectedDelimiter, setSelectedDelimiter] = useState<";" | ",">(";");
@@ -111,6 +112,9 @@ export default function ExportSection() {
     const type = activeExportType;
     setActiveExportType(null);
 
+    const exportStatusParam =
+      selectedExportStatus !== "all" ? { exportStatus: selectedExportStatus } : {};
+
     if (type === "bibliography") {
       setExportingBiblio(true);
       setError(null);
@@ -119,6 +123,7 @@ export default function ExportSection() {
         await exportApi.downloadBibliographies({
           facultyId: selectedFacultyId ? Number(selectedFacultyId) : undefined,
           studyProgramId: selectedStudyProgramId ? Number(selectedStudyProgramId) : undefined,
+          ...exportStatusParam,
           delimiter: selectedDelimiter,
           format: selectedFormat,
         });
@@ -137,6 +142,7 @@ export default function ExportSection() {
         await exportApi.downloadItems({
           facultyId: selectedFacultyId ? Number(selectedFacultyId) : undefined,
           studyProgramId: selectedStudyProgramId ? Number(selectedStudyProgramId) : undefined,
+          ...exportStatusParam,
           delimiter: selectedDelimiter,
           format: selectedFormat,
         });
@@ -154,10 +160,13 @@ export default function ExportSection() {
     setExportingPdf(true);
     setError(null);
     setSuccessPdf(false);
+    const exportStatusParam =
+      selectedExportStatus !== "all" ? { exportStatus: selectedExportStatus } : {};
     try {
       await exportApi.downloadBibliographiesPdf({
         facultyId: selectedFacultyId ? Number(selectedFacultyId) : undefined,
         studyProgramId: selectedStudyProgramId ? Number(selectedStudyProgramId) : undefined,
+        ...exportStatusParam,
       });
       setSuccessPdf(true);
       setTimeout(() => setSuccessPdf(false), 3000);
@@ -202,7 +211,7 @@ export default function ExportSection() {
           <Filter className="size-4 text-primary" />
           <h3 className="font-semibold text-foreground">Filter Data Export</h3>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div>
             <label
               htmlFor="filter-faculty"
@@ -265,8 +274,34 @@ export default function ExportSection() {
               </SelectContent>
             </Select>
           </div>
+
+          <div>
+            <label
+              htmlFor="filter-export-status"
+              className="mb-1.5 block text-xs font-medium text-muted-foreground"
+            >
+              Status Export
+            </label>
+            <Select
+              value={selectedExportStatus}
+              onValueChange={(val) =>
+                setSelectedExportStatus(
+                  val === "exported" || val === "unexported" ? val : "all"
+                )
+              }
+            >
+              <SelectTrigger id="filter-export-status" aria-label="Filter Status Export" className="min-h-11 w-full">
+                <SelectValue placeholder="Semua Status Export" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Semua</SelectItem>
+                <SelectItem value="unexported">Belum Pernah Di-export</SelectItem>
+                <SelectItem value="exported">Sudah Di-export</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
-        {(selectedFacultyId || selectedStudyProgramId) && (
+        {(selectedFacultyId || selectedStudyProgramId || selectedExportStatus !== "all") && (
           <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
             <span>
               {selectedStudyProgramId
@@ -277,6 +312,7 @@ export default function ExportSection() {
               onClick={() => {
                 setSelectedFacultyId("");
                 setSelectedStudyProgramId("");
+                setSelectedExportStatus("all");
               }}
               className="min-h-11 px-2 font-medium text-primary hover:underline"
             >

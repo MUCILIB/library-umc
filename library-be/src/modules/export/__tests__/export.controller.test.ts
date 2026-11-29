@@ -26,3 +26,13 @@ it("preserves default Library format", async () => {
  expect((await request(app).get("/bibliographies")).status).toBe(200);
  expect(exportService.exportBibliographies).toHaveBeenCalledWith(expect.objectContaining({ format: "library" }));
 });
+it.each(["unexported", "exported", "all"] as const)("passes exportStatus %s to service", async (exportStatus) => {
+ const res = await request(app).get(`/items?exportStatus=${exportStatus}`);
+ expect(res.status).toBe(200);
+ expect(exportService.exportItems).toHaveBeenCalledWith(expect.objectContaining({ exportStatus }));
+});
+it("rejects invalid exportStatus query param", async () => {
+ const res = await request(app).get("/bibliographies?exportStatus=unknown");
+ expect(res.status).toBe(400);
+ expect(exportService.exportBibliographies).not.toHaveBeenCalled();
+});

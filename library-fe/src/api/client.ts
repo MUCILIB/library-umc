@@ -63,6 +63,8 @@ export interface Bibliography {
   faculties?: { id: number; name: string; code?: string }[];
   studyPrograms?: { id: number; name: string; code?: string; faculty?: { id: number; name: string } }[];
   isPopular?: boolean;
+  lastExportedAt?: string | null;
+  exportCount?: number;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -92,6 +94,8 @@ export interface Item {
   qrVersion?: number;
   location?: { id: number; room: string; rack: string; shelf: string };
   bibliography?: Bibliography;
+  lastExportedAt?: string | null;
+  exportCount?: number;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -776,6 +780,7 @@ export interface ExportFilterParams {
   categoryId?: number | string;
   subject?: string;
   status?: string;
+  exportStatus?: "all" | "exported" | "unexported";
   delimiter?: ";" | ",";
   format?: "library" | "slims";
 }
@@ -788,6 +793,7 @@ export const exportApi = {
     if (params?.categoryId) query.set("categoryId", String(params.categoryId));
     if (params?.subject) query.set("subject", params.subject);
     if (params?.status) query.set("status", params.status);
+    if (params?.exportStatus && params.exportStatus !== "all") query.set("exportStatus", params.exportStatus);
     if (params?.delimiter) query.set("delimiter", params.delimiter);
     if (params?.format) query.set("format", params.format);
     const qs = query.toString();
@@ -801,6 +807,7 @@ export const exportApi = {
     if (params?.categoryId) query.set("categoryId", String(params.categoryId));
     if (params?.subject) query.set("subject", params.subject);
     if (params?.status) query.set("status", params.status);
+    if (params?.exportStatus && params.exportStatus !== "all") query.set("exportStatus", params.exportStatus);
     const qs = query.toString();
     return apiFetchBlob(`/api/export/bibliographies/pdf${qs ? `?${qs}` : ""}`, "katalog_koleksi_umc.pdf");
   },
@@ -812,6 +819,7 @@ export const exportApi = {
     if (params?.categoryId) query.set("categoryId", String(params.categoryId));
     if (params?.subject) query.set("subject", params.subject);
     if (params?.status) query.set("status", params.status);
+    if (params?.exportStatus && params.exportStatus !== "all") query.set("exportStatus", params.exportStatus);
     if (params?.delimiter) query.set("delimiter", params.delimiter);
     if (params?.format) query.set("format", params.format);
     const qs = query.toString();

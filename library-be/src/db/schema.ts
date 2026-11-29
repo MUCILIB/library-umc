@@ -322,6 +322,8 @@ export const bibliographies = pgTable("bibliographies", {
   description: text("description"),
   type: collectionTypeEnum("type"),
   stock: integer("stock").notNull().default(0),
+  lastExportedAt: timestamp("last_exported_at"),
+  exportCount: integer("export_count").notNull().default(0),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
   deletedAt: timestamp("deleted_at"),
@@ -421,6 +423,8 @@ export const items = pgTable("items", {
   qrVersion: integer("qr_version").notNull().default(1),
   qrGeneratedAt: timestamp("qr_generated_at"),
   qrRevokedAt: timestamp("qr_revoked_at"),
+  lastExportedAt: timestamp("last_exported_at"),
+  exportCount: integer("export_count").notNull().default(0),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
   deletedAt: timestamp("deleted_at")

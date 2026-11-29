@@ -94,6 +94,39 @@ describe("Item Modular Subcomponents", () => {
       expect(onOpenQrModal).toHaveBeenCalledWith(mockItem);
     });
 
+    it("merender badge Belum Export dan Sudah Export berdasarkan tracking export item", () => {
+      const exportedItem: Item = {
+        ...mockItem,
+        id: "item-102",
+        itemCode: "UMC-TI-002",
+        lastExportedAt: "2026-11-29T04:15:00.000Z",
+        exportCount: 2,
+      };
+
+      render(
+        <ItemTable
+          items={[mockItem, exportedItem]}
+          sortBy="itemCode"
+          sortOrder="asc"
+          onToggleSort={vi.fn()}
+          onOpenDetail={vi.fn()}
+          onOpenQrModal={vi.fn()}
+          onEdit={vi.fn()}
+          onDelete={vi.fn()}
+          canEdit={() => true}
+          canDelete={() => true}
+          page={1}
+          totalPages={1}
+          totalItems={2}
+          limit={10}
+          onPageChange={vi.fn()}
+        />
+      );
+
+      expect(screen.getByText("Belum Export")).toBeInTheDocument();
+      expect(screen.getByText(/Sudah Export \(2x\)/)).toBeInTheDocument();
+    });
+
     it("merender empty state jika tidak ada item", () => {
       render(
         <ItemTable

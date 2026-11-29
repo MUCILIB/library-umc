@@ -384,4 +384,31 @@ describe("BibliographySection", () => {
       expect(bibliographyApi.delete).toHaveBeenCalledWith("1");
     });
   });
+
+  it("renders Sudah Export and Belum Export status badges on bibliography rows", async () => {
+    (bibliographyApi.list as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      data: {
+        ...mockBibliographies,
+        items: [
+          {
+            ...mockBibliographies.items[0],
+            lastExportedAt: "2026-11-29T04:15:00.000Z",
+            exportCount: 1,
+          },
+          {
+            ...mockBibliographies.items[1],
+            lastExportedAt: null,
+            exportCount: 0,
+          },
+        ],
+      },
+    });
+
+    render(<BibliographySection searchTerm="" onSearchChange={vi.fn()} />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Sudah Export/)).toBeInTheDocument();
+      expect(screen.getByText("Belum Export")).toBeInTheDocument();
+    });
+  });
 });
