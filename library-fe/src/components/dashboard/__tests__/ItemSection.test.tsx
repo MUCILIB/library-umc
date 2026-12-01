@@ -91,8 +91,8 @@ describe("ItemSection", () => {
   it("should display status", async () => {
     render(<ItemSection />);
     await waitFor(() => {
-      expect(screen.getByText("available")).toBeInTheDocument();
-      expect(screen.getByText("loaned")).toBeInTheDocument();
+      expect(screen.getByLabelText("Ubah status ITEM-001")).toHaveValue("available");
+      expect(screen.getByLabelText("Ubah status ITEM-002")).toHaveValue("loaned");
     });
   });
 

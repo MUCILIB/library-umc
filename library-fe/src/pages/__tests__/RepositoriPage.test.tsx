@@ -219,10 +219,10 @@ describe("RepositoriPage Component (Anti-Slop & Academic Search)", () => {
       </MemoryRouter>
     );
 
-    expect((await screen.findAllByText("BAB 1")).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("BAB 6").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText("BAB 1 — Pendahuluan")).toBeInTheDocument();
+    expect(await screen.findByText("BAB 1 — Pendahuluan")).toBeInTheDocument();
     expect(screen.getByText("BAB 6 — Kesimpulan dan Saran")).toBeInTheDocument();
+    expect(screen.getAllByText("BAB 1").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText("BAB 6").length).toBeGreaterThanOrEqual(2);
 
     // Searching by chapter title filters down to the matching chapter
     const searchInput = screen.getByPlaceholderText(/Cari berdasarkan judul, penulis, NIM, atau abstrak.../i);
