@@ -632,6 +632,56 @@ describe("ItemService Unit Tests", () => {
       expect(insertedValues[1].status).toBe("damaged");
     });
 
+    it("should isolate per-item insert failures in a savepoint so stock sync still succeeds", async () => {
+      const { syncCollectionAvailableStock } = await import("../../shared/utils/stock-sync");
+      (db.query.bibliographies.findFirst as any).mockResolvedValue({
+        id: "bib-1",
+        title: "Algoritma",
+        collectionTypeId: 1,
+      });
+
+      let callNum = 0;
+      const savepointCalls: number[] = [];
+      const mockTx: any = {
+        transaction: vi.fn(async (cb: any) => {
+          savepointCalls.push(1);
+          return cb(mockTx);
+        }),
+        query: {
+          items: {
+            findFirst: vi.fn().mockResolvedValue(null),
+          },
+        },
+        insert: vi.fn().mockReturnValue({
+          values: vi.fn((val: any) => {
+            callNum++;
+            if (callNum === 1) {
+              return {
+                returning: vi.fn().mockRejectedValue(new Error("duplicate key value violates unique constraint")),
+              };
+            }
+            return {
+              returning: vi.fn().mockResolvedValue([{ id: "new-2", ...val }]),
+            };
+          }),
+        }),
+      };
+      (db.transaction as any).mockImplementation(async (fn: any) => fn(mockTx));
+
+      const result = await itemService.bulkCreate("bib-1", {
+        items: [{ itemCode: "DUP-01" }, { itemCode: "OK-02" }],
+        defaults: { locationId: 1 },
+      });
+
+      expect(result.success).toBe(true);
+      expect(savepointCalls).toHaveLength(2);
+      expect(result.data.created).toBe(1);
+      expect(result.data.errors).toEqual([
+        { itemCode: "DUP-01", error: "duplicate key value violates unique constraint" },
+      ]);
+      expect(syncCollectionAvailableStock).toHaveBeenCalledWith(mockTx, "bib-1");
+    });
+
     it("should trigger fulfillNextReservation when item status becomes available", async () => {
       const reservationService = (
         await import("../../reservation/service/reservation.service")

@@ -511,33 +511,65 @@ export class ItemService {
     const createdItems: any[] = [];
     const errors: { itemCode: string; error: string }[] = [];
 
+    let fallbackLocationId = data.defaults?.locationId;
+    if (!fallbackLocationId) {
+      const firstLocation = await (db.query as any).locations?.findFirst?.();
+      fallbackLocationId = firstLocation?.id ?? 1;
+    }
+
     await db.transaction(async (tx) => {
+      const runInSavepoint = async (fn: (itemTx: typeof tx) => Promise<void>) => {
+        if (typeof (tx as any).transaction === "function") {
+          await (tx as any).transaction(fn);
+        } else {
+          await fn(tx);
+        }
+      };
+
       for (const itemData of data.items) {
         try {
-          const existing = await tx.query.items.findFirst({
-            where: and(eq(items.itemCode, itemData.itemCode), isNull(items.deletedAt)),
-          });
-          if (existing) { errors.push({ itemCode: itemData.itemCode, error: "Duplicate item_code" }); continue; }
+          await runInSavepoint(async (itemTx) => {
+            const existing = await itemTx.query.items.findFirst({
+              where: and(eq(items.itemCode, itemData.itemCode), isNull(items.deletedAt)),
+            });
+            if (existing) {
+              errors.push({ itemCode: itemData.itemCode, error: "Duplicate item_code" });
+              return;
+            }
 
-          const locId = itemData.locationId || data.defaults?.locationId || 1;
-          const effectiveInventory = itemData.inventoryCode && itemData.inventoryCode.trim() !== "" ? itemData.inventoryCode.trim() : itemData.itemCode;
-          const [newItem] = await tx.insert(items).values({
-            bibliographyId,
-            itemCode: itemData.itemCode,
-            inventoryCode: effectiveInventory,
-            callNumber: itemData.callNumber || null,
-            locationId: locId,
-            source: data.defaults?.source || null,
-            priceCurrency: data.defaults?.priceCurrency || "IDR",
-            collectionTypeId: (itemData as any).collectionTypeId || data.defaults?.collectionTypeId || bib.collectionTypeId || null,
-            status: ((itemData as any).status || data.defaults?.status || "available") as any,
-            qrToken: this.generateQrToken(),
-            qrVersion: 1,
-            qrGeneratedAt: new Date(),
-          }).returning();
-          createdItems.push(newItem);
+            const locId = itemData.locationId || fallbackLocationId || 1;
+            const effectiveInventory =
+              itemData.inventoryCode && itemData.inventoryCode.trim() !== ""
+                ? itemData.inventoryCode.trim()
+                : itemData.itemCode;
+            const [newItem] = await itemTx
+              .insert(items)
+              .values({
+                bibliographyId,
+                itemCode: itemData.itemCode,
+                inventoryCode: effectiveInventory,
+                callNumber: itemData.callNumber || null,
+                locationId: locId,
+                source: data.defaults?.source || null,
+                priceCurrency: data.defaults?.priceCurrency || "IDR",
+                collectionTypeId:
+                  (itemData as any).collectionTypeId ||
+                  data.defaults?.collectionTypeId ||
+                  bib.collectionTypeId ||
+                  null,
+                status: ((itemData as any).status || data.defaults?.status || "available") as any,
+                qrToken: this.generateQrToken(),
+                qrVersion: 1,
+                qrGeneratedAt: new Date(),
+              })
+              .returning();
+            createdItems.push(newItem);
+          });
         } catch (err) {
-          errors.push({ itemCode: itemData.itemCode, error: err instanceof Error ? err.message : "Unknown error" });
+          errors.push({
+            itemCode: itemData.itemCode,
+            error: err instanceof Error ? err.message : "Unknown error",
+          });
         }
       }
       await syncCollectionAvailableStock(tx, bibliographyId);
