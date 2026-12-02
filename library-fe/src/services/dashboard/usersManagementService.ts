@@ -5,13 +5,21 @@ export interface DashboardUser {
   id: string;
   name: string;
   email: string;
+  emailVerified?: boolean;
   image: string | null;
   role: "super_admin" | "staff" | "student" | "lecturer" | string;
   banned: boolean;
+  banReason?: string | null;
+  banExpires?: string | null;
   createdAt: string;
   hasSyncedMember?: boolean;
+  memberType?: string | null;
   nimNidn?: string | null;
   faculty?: string | null;
+  studyProgram?: string | null;
+  originRegion?: string | null;
+  address?: string | null;
+  institution?: string | null;
   phone?: string | null;
   cardStatus?:
     | "not_requested"
@@ -24,9 +32,40 @@ export interface DashboardUser {
   cardRequestedAt?: string | null;
   cardApprovedAt?: string | null;
   cardExpiresAt?: string | null;
+  cardRenewalStatus?: string | null;
   memberId?: string | null;
   cardRejectedAt?: string | null;
   cardRejectedReason?: string | null;
+}
+
+export interface DashboardUserDetail extends DashboardUser {
+  updatedAt?: string;
+  cardRenewalRequestedAt?: string | null;
+  loanSummary: {
+    totalLoans: number;
+    activeLoans: number;
+    returnedLoans: number;
+  };
+  recentLoans: Array<{
+    id: string;
+    status: string;
+    loanDate: string;
+    dueDate: string;
+    returnDate: string | null;
+    itemCode: string | null;
+    bookTitle: string | null;
+  }>;
+}
+
+export interface UpdateUserDetailPayload {
+  name?: string;
+  nimNidn?: string | null;
+  faculty?: string | null;
+  studyProgram?: string | null;
+  originRegion?: string | null;
+  address?: string | null;
+  institution?: string | null;
+  phone?: string | null;
 }
 
 export interface PendingMemberCardRequest {
@@ -303,5 +342,39 @@ export const usersManagementService = {
     });
     const data = await jsonOrThrow(res);
     return data.success && Array.isArray(data.data) ? data.data : [];
+  },
+
+  async getUserDetail(userId: string): Promise<DashboardUserDetail> {
+    const res = await fetch(`${API_BASE_URL}/api/users/${userId}/detail`, {
+      credentials: "include",
+      headers: {
+        ...getAuthHeaders(),
+      },
+    });
+    const data = await jsonOrThrow(res);
+    if (!data.success || !data.data) {
+      throw new Error(data.message || "Gagal mengambil detail pengguna");
+    }
+    return data.data;
+  },
+
+  async updateUserDetail(
+    userId: string,
+    payload: UpdateUserDetailPayload
+  ): Promise<DashboardUserDetail> {
+    const res = await fetch(`${API_BASE_URL}/api/users/${userId}/detail`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        ...getAuthHeaders(),
+      },
+      credentials: "include",
+      body: JSON.stringify(payload),
+    });
+    const data = await jsonOrThrow(res);
+    if (!data.success || !data.data) {
+      throw new Error(data.message || "Gagal memperbarui detail pengguna");
+    }
+    return data.data;
   }
 };

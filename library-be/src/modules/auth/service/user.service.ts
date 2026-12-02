@@ -1,8 +1,10 @@
 import { db } from "../../../db";
 import {
   account,
+  bibliographies,
   bibliographyViews,
   guestLogs,
+  items,
   loans,
   logs,
   members,
@@ -172,21 +174,30 @@ export const UserService = {
           id: Users.id,
           name: Users.name,
           email: Users.email,
+          emailVerified: Users.emailVerified,
           image: Users.image,
           role: Users.role,
           banned: Users.banned,
+          banReason: Users.banReason,
+          banExpires: Users.banExpires,
           createdAt: Users.createdAt,
           memberId: members.id,
+          memberType: members.memberType,
           memberDeletedAt: members.deletedAt,
           memberCardStatus: members.cardStatus,
           memberCardNumber: members.cardNumber,
           memberCardRequestedAt: members.cardRequestedAt,
           memberCardApprovedAt: members.cardApprovedAt,
           memberCardExpiresAt: members.cardExpiresAt,
+          memberCardRenewalStatus: members.cardRenewalStatus,
           memberCardRejectedAt: members.cardRejectedAt,
           memberCardRejectedReason: members.cardRejectedReason,
           memberNimNidn: members.nimNidn,
           memberFaculty: members.faculty,
+          memberStudyProgram: members.studyProgram,
+          memberOriginRegion: members.originRegion,
+          memberAddress: members.address,
+          memberInstitution: members.institution,
           memberPhone: members.phone
         })
         .from(Users)
@@ -194,48 +205,39 @@ export const UserService = {
         .where(isNull(Users.deletedAt))
         .orderBy(desc(Users.createdAt));
 
-      const users = userRows.map((row) => ({
-        id: row.id,
-        name: row.name,
-        email: row.email,
-        image: row.image,
-        role: row.role,
-        banned: row.banned,
-        createdAt: row.createdAt,
-        hasSyncedMember: Boolean(row.memberId && !row.memberDeletedAt),
-        nimNidn:
-          row.memberId && !row.memberDeletedAt ? row.memberNimNidn : null,
-        faculty:
-          row.memberId && !row.memberDeletedAt ? row.memberFaculty : null,
-        phone:
-          row.memberId && !row.memberDeletedAt ? row.memberPhone : null,
-        cardStatus:
-          row.memberId && !row.memberDeletedAt ? row.memberCardStatus : null,
-        cardNumber:
-          row.memberId && !row.memberDeletedAt ? row.memberCardNumber : null,
-        cardRequestedAt:
-          row.memberId && !row.memberDeletedAt
-            ? row.memberCardRequestedAt
-            : null,
-        cardApprovedAt:
-          row.memberId && !row.memberDeletedAt
-            ? row.memberCardApprovedAt
-            : null,
-        cardExpiresAt:
-          row.memberId && !row.memberDeletedAt
-            ? row.memberCardExpiresAt
-            : null,
-        memberId:
-          row.memberId && !row.memberDeletedAt ? row.memberId : null,
-        cardRejectedAt:
-          row.memberId && !row.memberDeletedAt
-            ? row.memberCardRejectedAt
-            : null,
-        cardRejectedReason:
-          row.memberId && !row.memberDeletedAt
-            ? row.memberCardRejectedReason
-            : null
-      }));
+      const users = userRows.map((row) => {
+        const hasMember = Boolean(row.memberId && !row.memberDeletedAt);
+        return {
+          id: row.id,
+          name: row.name,
+          email: row.email,
+          emailVerified: row.emailVerified ?? false,
+          image: row.image,
+          role: row.role,
+          banned: row.banned,
+          banReason: row.banReason ?? null,
+          banExpires: row.banExpires ?? null,
+          createdAt: row.createdAt,
+          hasSyncedMember: hasMember,
+          memberType: hasMember ? row.memberType ?? null : null,
+          nimNidn: hasMember ? row.memberNimNidn : null,
+          faculty: hasMember ? row.memberFaculty : null,
+          studyProgram: hasMember ? row.memberStudyProgram ?? null : null,
+          originRegion: hasMember ? row.memberOriginRegion ?? null : null,
+          address: hasMember ? row.memberAddress ?? null : null,
+          institution: hasMember ? row.memberInstitution ?? null : null,
+          phone: hasMember ? row.memberPhone : null,
+          cardStatus: hasMember ? row.memberCardStatus : null,
+          cardNumber: hasMember ? row.memberCardNumber : null,
+          cardRequestedAt: hasMember ? row.memberCardRequestedAt : null,
+          cardApprovedAt: hasMember ? row.memberCardApprovedAt : null,
+          cardExpiresAt: hasMember ? row.memberCardExpiresAt : null,
+          cardRenewalStatus: hasMember ? row.memberCardRenewalStatus ?? null : null,
+          memberId: hasMember ? row.memberId : null,
+          cardRejectedAt: hasMember ? row.memberCardRejectedAt : null,
+          cardRejectedReason: hasMember ? row.memberCardRejectedReason : null,
+        };
+      });
 
       if (!users) {
         return {
@@ -613,5 +615,246 @@ export const UserService = {
         data: null
       };
     }
-  }
+  },
+
+  getUserDetailById: async (userId: string) => {
+    try {
+      const targetUserId = userId.trim();
+      if (!targetUserId) {
+        return { success: false, message: "ID user wajib diisi", data: null };
+      }
+
+      const [row] = await db
+        .select({
+          id: Users.id,
+          name: Users.name,
+          email: Users.email,
+          emailVerified: Users.emailVerified,
+          image: Users.image,
+          role: Users.role,
+          banned: Users.banned,
+          banReason: Users.banReason,
+          banExpires: Users.banExpires,
+          createdAt: Users.createdAt,
+          updatedAt: Users.updatedAt,
+          memberId: members.id,
+          memberDeletedAt: members.deletedAt,
+          memberType: members.memberType,
+          memberNimNidn: members.nimNidn,
+          memberFaculty: members.faculty,
+          memberStudyProgram: members.studyProgram,
+          memberOriginRegion: members.originRegion,
+          memberAddress: members.address,
+          memberInstitution: members.institution,
+          memberPhone: members.phone,
+          memberCardStatus: members.cardStatus,
+          memberCardNumber: members.cardNumber,
+          memberCardRequestedAt: members.cardRequestedAt,
+          memberCardApprovedAt: members.cardApprovedAt,
+          memberCardExpiresAt: members.cardExpiresAt,
+          memberCardRenewalStatus: members.cardRenewalStatus,
+          memberCardRenewalRequestedAt: members.cardRenewalRequestedAt,
+          memberCardRejectedAt: members.cardRejectedAt,
+          memberCardRejectedReason: members.cardRejectedReason,
+        })
+        .from(Users)
+        .leftJoin(members, eq(members.userId, Users.id))
+        .where(and(eq(Users.id, targetUserId), isNull(Users.deletedAt)))
+        .limit(1);
+
+      if (!row) {
+        return { success: false, message: "User tidak ditemukan", data: null };
+      }
+
+      const hasMember = Boolean(row.memberId && !row.memberDeletedAt);
+      let recentLoans: Array<{
+        id: string;
+        status: string;
+        loanDate: string;
+        dueDate: string;
+        returnDate: string | null;
+        itemCode: string | null;
+        bookTitle: string | null;
+      }> = [];
+      let loanSummary = { totalLoans: 0, activeLoans: 0, returnedLoans: 0 };
+
+      if (hasMember && row.memberId) {
+        const loanRows = await db
+          .select({
+            id: loans.id,
+            status: loans.status,
+            loanDate: loans.loanDate,
+            dueDate: loans.dueDate,
+            returnDate: loans.returnDate,
+            itemCode: items.itemCode,
+            bookTitle: bibliographies.title,
+          })
+          .from(loans)
+          .leftJoin(items, eq(loans.itemId, items.id))
+          .leftJoin(bibliographies, eq(items.bibliographyId, bibliographies.id))
+          .where(and(eq(loans.memberId, row.memberId), isNull(loans.deletedAt)))
+          .orderBy(desc(loans.createdAt))
+          .limit(20);
+
+        recentLoans = loanRows.slice(0, 10);
+        loanSummary = {
+          totalLoans: loanRows.length,
+          activeLoans: loanRows.filter((l) =>
+            ["pending", "approved", "extended"].includes(l.status)
+          ).length,
+          returnedLoans: loanRows.filter((l) => l.status === "returned").length,
+        };
+      }
+
+      return {
+        success: true,
+        message: "Detail pengguna berhasil diambil",
+        data: {
+          id: row.id,
+          name: row.name,
+          email: row.email,
+          emailVerified: row.emailVerified ?? false,
+          image: row.image,
+          role: row.role,
+          banned: row.banned,
+          banReason: row.banReason ?? null,
+          banExpires: row.banExpires ?? null,
+          createdAt: row.createdAt,
+          updatedAt: row.updatedAt,
+          hasSyncedMember: hasMember,
+          memberId: hasMember ? row.memberId : null,
+          memberType: hasMember ? row.memberType ?? null : null,
+          nimNidn: hasMember ? row.memberNimNidn : null,
+          faculty: hasMember ? row.memberFaculty : null,
+          studyProgram: hasMember ? row.memberStudyProgram ?? null : null,
+          originRegion: hasMember ? row.memberOriginRegion ?? null : null,
+          address: hasMember ? row.memberAddress ?? null : null,
+          institution: hasMember ? row.memberInstitution ?? null : null,
+          phone: hasMember ? row.memberPhone : null,
+          cardStatus: hasMember ? row.memberCardStatus : null,
+          cardNumber: hasMember ? row.memberCardNumber : null,
+          cardRequestedAt: hasMember ? row.memberCardRequestedAt : null,
+          cardApprovedAt: hasMember ? row.memberCardApprovedAt : null,
+          cardExpiresAt: hasMember ? row.memberCardExpiresAt : null,
+          cardRenewalStatus: hasMember ? row.memberCardRenewalStatus ?? null : null,
+          cardRenewalRequestedAt: hasMember
+            ? row.memberCardRenewalRequestedAt ?? null
+            : null,
+          cardRejectedAt: hasMember ? row.memberCardRejectedAt : null,
+          cardRejectedReason: hasMember ? row.memberCardRejectedReason : null,
+          loanSummary,
+          recentLoans,
+        },
+      };
+    } catch (err) {
+      console.error("[UserService] Error getting user detail:", err);
+      return {
+        success: false,
+        message: "Gagal mengambil detail pengguna",
+        data: null,
+      };
+    }
+  },
+
+  updateUserDetail: async (
+    userId: string,
+    payload: {
+      name?: string;
+      nimNidn?: string | null;
+      faculty?: string | null;
+      studyProgram?: string | null;
+      originRegion?: string | null;
+      address?: string | null;
+      institution?: string | null;
+      phone?: string | null;
+    }
+  ) => {
+    try {
+      const targetUserId = userId.trim();
+      const targetUser = await db.query.Users.findFirst({
+        where: and(eq(Users.id, targetUserId), isNull(Users.deletedAt)),
+      });
+      if (!targetUser) {
+        return { success: false, message: "User tidak ditemukan", data: null };
+      }
+
+      const cleanNullable = (val: string | null | undefined) => {
+        if (val === undefined) return undefined;
+        if (val === null) return null;
+        const trimmed = val.trim();
+        return trimmed.length > 0 ? trimmed : null;
+      };
+
+      const now = new Date();
+      await db.transaction(async (tx) => {
+        if (typeof payload.name === "string" && payload.name.trim()) {
+          await tx
+            .update(Users)
+            .set({ name: payload.name.trim(), updatedAt: now })
+            .where(eq(Users.id, targetUserId));
+        }
+
+        const existingMember = await tx.query.members.findFirst({
+          where: eq(members.userId, targetUserId),
+        });
+
+        const memberPatch = {
+          ...(payload.nimNidn !== undefined
+            ? { nimNidn: cleanNullable(payload.nimNidn) }
+            : {}),
+          ...(payload.faculty !== undefined
+            ? { faculty: cleanNullable(payload.faculty) }
+            : {}),
+          ...(payload.studyProgram !== undefined
+            ? { studyProgram: cleanNullable(payload.studyProgram) }
+            : {}),
+          ...(payload.originRegion !== undefined
+            ? { originRegion: cleanNullable(payload.originRegion) }
+            : {}),
+          ...(payload.address !== undefined
+            ? { address: cleanNullable(payload.address) }
+            : {}),
+          ...(payload.institution !== undefined
+            ? { institution: cleanNullable(payload.institution) }
+            : {}),
+          ...(payload.phone !== undefined
+            ? { phone: cleanNullable(payload.phone) }
+            : {}),
+          updatedAt: now,
+        };
+
+        if (existingMember) {
+          await tx
+            .update(members)
+            .set({ ...memberPatch, deletedAt: null })
+            .where(eq(members.id, existingMember.id));
+        } else {
+          const ROLE_TO_MEMBER_TYPE: Record<string, string> = {
+            super_admin: "super_admin",
+            staff: "staff",
+            lecturer: "lecturer",
+            dosen: "lecturer",
+            external: "external",
+          };
+          const derivedType =
+            ROLE_TO_MEMBER_TYPE[targetUser.role || ""] || "student";
+          await tx.insert(members).values({
+            userId: targetUserId,
+            memberType: derivedType as any,
+            ...memberPatch,
+            createdAt: now,
+          });
+        }
+      });
+
+      return await UserService.getUserDetailById(targetUserId);
+    } catch (err) {
+      console.error("[UserService] Error updating user detail:", err);
+      return {
+        success: false,
+        message: "Gagal memperbarui detail pengguna",
+        data: null,
+      };
+    }
+  },
 };

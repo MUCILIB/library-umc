@@ -316,4 +316,168 @@ describe("UserService", () => {
       expect(db.update).toHaveBeenCalled();
     });
   });
+
+  describe("getUserDetailById", () => {
+    it("should reject when userId is empty", async () => {
+      const res = await UserService.getUserDetailById("   ");
+      expect(res.success).toBe(false);
+      expect(res.message).toContain("ID user wajib diisi");
+    });
+
+    it("should return error when user is not found", async () => {
+      vi.mocked(db.select).mockReturnValueOnce({
+        from: vi.fn().mockReturnValue({
+          leftJoin: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              limit: vi.fn().mockResolvedValueOnce([]),
+            }),
+          }),
+        }),
+      } as any);
+
+      const res = await UserService.getUserDetailById("missing-user");
+      expect(res.success).toBe(false);
+      expect(res.message).toBe("User tidak ditemukan");
+    });
+
+    it("should return full user detail including studyProgram, address, originRegion, and loan summary", async () => {
+      vi.mocked(db.select)
+        .mockReturnValueOnce({
+          from: vi.fn().mockReturnValue({
+            leftJoin: vi.fn().mockReturnValue({
+              where: vi.fn().mockReturnValue({
+                limit: vi.fn().mockResolvedValueOnce([
+                  {
+                    id: "user-1",
+                    name: "Budi Santoso",
+                    email: "budi@umc.ac.id",
+                    emailVerified: true,
+                    image: null,
+                    role: "student",
+                    banned: false,
+                    banReason: null,
+                    banExpires: null,
+                    createdAt: new Date("2026-01-01T00:00:00Z"),
+                    updatedAt: new Date("2026-01-02T00:00:00Z"),
+                    memberId: "mem-1",
+                    memberDeletedAt: null,
+                    memberType: "student",
+                    memberNimNidn: "230511001",
+                    memberFaculty: "Fakultas Teknik",
+                    memberStudyProgram: "Teknik Informatika",
+                    memberOriginRegion: "Cirebon",
+                    memberAddress: "Jl. Tuparev No. 70, Cirebon",
+                    memberInstitution: null,
+                    memberPhone: "08123456789",
+                    memberCardStatus: "active",
+                    memberCardNumber: "UMC-2026-001",
+                    memberCardRequestedAt: null,
+                    memberCardApprovedAt: new Date("2026-01-05T00:00:00Z"),
+                    memberCardExpiresAt: new Date("2027-01-05T00:00:00Z"),
+                    memberCardRenewalStatus: "none",
+                    memberCardRenewalRequestedAt: null,
+                    memberCardRejectedAt: null,
+                    memberCardRejectedReason: null,
+                  },
+                ]),
+              }),
+            }),
+          }),
+        } as any)
+        .mockReturnValueOnce({
+          from: vi.fn().mockReturnValue({
+            leftJoin: vi.fn().mockReturnValue({
+              leftJoin: vi.fn().mockReturnValue({
+                where: vi.fn().mockReturnValue({
+                  orderBy: vi.fn().mockReturnValue({
+                    limit: vi.fn().mockResolvedValueOnce([
+                      {
+                        id: "loan-1",
+                        status: "approved",
+                        loanDate: "2026-02-01",
+                        dueDate: "2026-02-08",
+                        returnDate: null,
+                        itemCode: "INV-001",
+                        bookTitle: "Clean Architecture",
+                      },
+                      {
+                        id: "loan-2",
+                        status: "returned",
+                        loanDate: "2026-01-10",
+                        dueDate: "2026-01-17",
+                        returnDate: "2026-01-15",
+                        itemCode: "INV-002",
+                        bookTitle: "Refactoring",
+                      },
+                    ]),
+                  }),
+                }),
+              }),
+            }),
+          }),
+        } as any);
+
+      const res = await UserService.getUserDetailById("user-1");
+      expect(res.success).toBe(true);
+      expect(res.data?.studyProgram).toBe("Teknik Informatika");
+      expect(res.data?.address).toBe("Jl. Tuparev No. 70, Cirebon");
+      expect(res.data?.originRegion).toBe("Cirebon");
+      expect(res.data?.loanSummary).toEqual({
+        totalLoans: 2,
+        activeLoans: 1,
+        returnedLoans: 1,
+      });
+      expect(res.data?.recentLoans).toHaveLength(2);
+    });
+  });
+
+  describe("updateUserDetail", () => {
+    it("should update user name and existing member fields then return updated detail", async () => {
+      vi.mocked(db.query.Users.findFirst).mockResolvedValueOnce({
+        id: "user-1",
+        role: "student",
+      } as any);
+
+      const txUpdateWhere = vi.fn().mockResolvedValue([]);
+      const txUpdateSet = vi.fn().mockReturnValue({ where: txUpdateWhere });
+      const txUpdate = vi.fn().mockReturnValue({ set: txUpdateSet });
+
+      vi.mocked(db.transaction).mockImplementationOnce(async (cb: any) => {
+        return await cb({
+          update: txUpdate,
+          insert: vi.fn(),
+          query: {
+            members: {
+              findFirst: vi.fn().mockResolvedValueOnce({ id: "mem-1", userId: "user-1" }),
+            },
+          },
+        });
+      });
+
+      const detailSpy = vi
+        .spyOn(UserService, "getUserDetailById")
+        .mockResolvedValueOnce({
+          success: true,
+          message: "Detail pengguna berhasil diambil",
+          data: {
+            id: "user-1",
+            name: "Budi Santoso Baru",
+            studyProgram: "Sistem Informasi",
+            address: "Jl. Perjuangan No. 10",
+          } as any,
+        });
+
+      const res = await UserService.updateUserDetail("user-1", {
+        name: "Budi Santoso Baru",
+        studyProgram: "Sistem Informasi",
+        address: "Jl. Perjuangan No. 10",
+      });
+
+      expect(txUpdate).toHaveBeenCalledTimes(2);
+      expect(res.success).toBe(true);
+      expect(res.data?.studyProgram).toBe("Sistem Informasi");
+      expect(res.data?.address).toBe("Jl. Perjuangan No. 10");
+      detailSpy.mockRestore();
+    });
+  });
 });

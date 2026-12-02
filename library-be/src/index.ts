@@ -177,6 +177,8 @@ async function runPendingMigrations() {
       ALTER TABLE "bibliographies" ADD COLUMN IF NOT EXISTS "export_count" integer DEFAULT 0 NOT NULL;
       ALTER TABLE "items" ADD COLUMN IF NOT EXISTS "last_exported_at" timestamp;
       ALTER TABLE "items" ADD COLUMN IF NOT EXISTS "export_count" integer DEFAULT 0 NOT NULL;
+      ALTER TABLE "members" ADD COLUMN IF NOT EXISTS "study_program" varchar(255);
+      ALTER TABLE "members" ADD COLUMN IF NOT EXISTS "address" text;
     `);
   } catch (exportTrackErr) {
     console.warn("[Database] export tracking columns initialization warning:", exportTrackErr);
