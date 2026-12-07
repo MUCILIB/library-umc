@@ -20,7 +20,11 @@ import { getSavedBookIds, syncBookmarksFromDb } from "@/utils/bookmarks";
 import { Settings, Mail, BookOpen, Clock, AlertCircle, Bookmark, CreditCard, Sparkles, GraduationCap, ChevronRight, ChevronDown, Check, SlidersHorizontal, Camera, Loader2, RotateCcw, RefreshCw, KeyRound } from "lucide-react";
 import type { AuthUser } from "@/types/auth";
 import { getUserAvatar } from "@/lib/avatar";
-import { getIdentityNumberLabel } from "@/lib/identityLabel";
+import {
+  getIdentityNumberLabel,
+  getNumericIdentityToast,
+  sanitizeNumericIdentity,
+} from "@/lib/identityLabel";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Dialog,
@@ -451,7 +455,8 @@ const Profile = () => {
 
     if (Object.keys(errors).length > 0) {
       setValidationErrors(errors);
-      error("Validasi Gagal", "Mohon periksa kembali karakter yang tidak diperbolehkan.");
+      const firstError = Object.values(errors)[0];
+      error("Validasi Gagal", firstError || "Mohon periksa kembali isian formulir Anda.");
       return;
     }
 
@@ -1040,9 +1045,14 @@ const Profile = () => {
                             pattern="[0-9]*"
                             maxLength={30}
                             value={formData.nimNidn || ""}
-                            onChange={(e) =>
-                              handleInputChange("nimNidn", e.target.value)
-                            }
+                            onChange={(e) => {
+                              const { digits, hadInvalidChars } = sanitizeNumericIdentity(e.target.value);
+                              if (hadInvalidChars) {
+                                const msg = getNumericIdentityToast(activeIdentityLabel);
+                                error(msg.title, msg.description);
+                              }
+                              handleInputChange("nimNidn", digits);
+                            }}
                             className={cn(
                               "w-full bg-background border rounded-md py-2.5 px-3.5 text-sm font-mono text-foreground focus-visible:outline-none transition-all placeholder:text-muted-foreground",
                               validationErrors.nimNidn

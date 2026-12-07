@@ -108,7 +108,15 @@ class MemberService {
 
     const result = await response.json();
     if (!result.success) {
-      throw new Error(result.message || "Gagal memperbarui profil");
+      const fieldErrors = result?.data?.fieldErrors as Record<string, string[]> | undefined;
+      const formErrors = result?.data?.formErrors as string[] | undefined;
+      const firstFieldError = fieldErrors
+        ? Object.values(fieldErrors).flat().find((msg) => typeof msg === "string" && msg.trim())
+        : undefined;
+      const firstFormError = formErrors?.find((msg) => typeof msg === "string" && msg.trim());
+      throw new Error(
+        firstFieldError || firstFormError || result.message || "Gagal memperbarui profil"
+      );
     }
     return result.data;
   }

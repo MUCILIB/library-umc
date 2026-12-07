@@ -55,4 +55,25 @@ describe("memberService with Authorization Bearer header", () => {
       })
     );
   });
+
+  it("updateMyProfile surfaces specific Zod fieldErrors message instead of generic Validation Error", async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: false,
+      json: async () => ({
+        success: false,
+        message: "Validation Error",
+        data: {
+          formErrors: [],
+          fieldErrors: {
+            nimNidn: ["NIM/NIDN hanya boleh berisi angka"],
+          },
+        },
+      }),
+    });
+    vi.stubGlobal("fetch", mockFetch);
+
+    await expect(
+      memberService.updateMyProfile({ nimNidn: "abc!" })
+    ).rejects.toThrow("NIM/NIDN hanya boleh berisi angka");
+  });
 });

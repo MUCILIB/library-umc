@@ -184,7 +184,7 @@ describe("Profile Page - NIM/NIDN Conditional Label & Numeric Validation", () =>
     };
   });
 
-  it("menampilkan label NIM untuk mahasiswa dan menolak input selain angka", async () => {
+  it("menampilkan label NIM untuk mahasiswa, memblokir huruf/simbol agar tidak masuk ke input, dan menampilkan error toast", async () => {
     mockGetMyProfile.mockResolvedValue({
       user: { id: "u1", name: "Baji", email: "baji@umc.ac.id" },
       memberType: "student",
@@ -203,9 +203,12 @@ describe("Profile Page - NIM/NIDN Conditional Label & Numeric Validation", () =>
     const nimInput = screen.getByDisplayValue("230511001");
     expect(nimInput).toHaveAttribute("inputMode", "numeric");
 
-    fireEvent.change(nimInput, { target: { value: "230511-ABC" } });
-    expect(screen.getByText("NIM hanya boleh berisi angka.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Simpan Perubahan" })).toBeDisabled();
+    fireEvent.change(nimInput, { target: { value: "230511-ABC!99" } });
+    expect(nimInput).toHaveValue("23051199");
+    expect(mockToastError).toHaveBeenCalledWith(
+      "Format NIM Tidak Valid",
+      "NIM hanya boleh berisi angka. Huruf dan simbol tidak diperbolehkan."
+    );
   });
 
   it("menampilkan label NIDN untuk dosen dan staf", async () => {

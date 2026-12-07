@@ -8,6 +8,12 @@ import {
   SelectItem,
 } from "@/components/ui/select";
 import type { Role } from "@/api/client";
+import { useToast } from "@/hooks/useToast";
+import {
+  getIdentityNumberLabel,
+  getNumericIdentityToast,
+  sanitizeNumericIdentity,
+} from "@/lib/identityLabel";
 
 export interface CreateUserFormData {
   name: string;
@@ -38,6 +44,8 @@ export function CreateUserModal({
   onClose,
   onSubmit,
 }: CreateUserModalProps) {
+  const { error: showErrorToast } = useToast();
+  const identityLabel = getIdentityNumberLabel(form.role);
   return (
     <Modal
       isOpen={isOpen}
@@ -135,15 +143,22 @@ export function CreateUserModal({
 
           <div className="space-y-1">
             <label className="text-xs font-bold text-foreground">
-              NIM / NIDN <span className="text-muted-foreground font-normal">(opsional)</span>
+              {identityLabel} <span className="text-muted-foreground font-normal">(opsional)</span>
             </label>
             <input
               type="text"
-              placeholder="202101001 / 0412345678"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              placeholder={identityLabel === "NIDN" ? "0412345678" : "202101001"}
               value={form.nimNidn || ""}
-              onChange={(e) =>
-                onFormChange({ ...form, nimNidn: e.target.value })
-              }
+              onChange={(e) => {
+                const { digits, hadInvalidChars } = sanitizeNumericIdentity(e.target.value);
+                if (hadInvalidChars) {
+                  const msg = getNumericIdentityToast(identityLabel);
+                  showErrorToast(msg.title, msg.description);
+                }
+                onFormChange({ ...form, nimNidn: digits });
+              }}
               className="w-full px-3 py-2 bg-muted/40 border border-border rounded-xl text-xs text-foreground placeholder:text-muted-foreground outline-hidden focus:border-primary transition-colors"
             />
           </div>

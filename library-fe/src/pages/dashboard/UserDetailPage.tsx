@@ -34,7 +34,11 @@ import { useToast } from "@/hooks/useToast";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { getUserAvatar } from "@/lib/avatar";
-import { getIdentityNumberLabel } from "@/lib/identityLabel";
+import {
+  getIdentityNumberLabel,
+  getNumericIdentityToast,
+  sanitizeNumericIdentity,
+} from "@/lib/identityLabel";
 import {
   cardStatusClass,
   cardStatusLabel,
@@ -343,7 +347,16 @@ export default function UserDetailPage() {
                       inputMode="numeric"
                       pattern="[0-9]*"
                       value={form.nimNidn}
-                      onChange={(e) => setForm({ ...form, nimNidn: e.target.value })}
+                      onChange={(e) => {
+                        const { digits, hadInvalidChars } = sanitizeNumericIdentity(e.target.value);
+                        if (hadInvalidChars) {
+                          const msg = getNumericIdentityToast(
+                            getIdentityNumberLabel(detail.memberType || detail.role)
+                          );
+                          showErrorToast(msg.title, msg.description);
+                        }
+                        setForm({ ...form, nimNidn: digits });
+                      }}
                       className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground font-mono"
                     />
                   </div>
