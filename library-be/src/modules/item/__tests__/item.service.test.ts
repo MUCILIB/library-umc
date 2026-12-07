@@ -546,6 +546,108 @@ describe("ItemService Unit Tests", () => {
       expect(result.data.canonicalPrefix).toBe("S-26-1003");
       expect(result.data.updatedCount).toBe(2);
     });
+
+    it("should also reset inventoryCode to a temporary value in phase 1 to prevent unique constraint collision", async () => {
+      (db.query.bibliographies.findFirst as any).mockResolvedValue({
+        id: "bib-swap",
+        title: "Test Swap",
+        collectionType: { code: "S", name: "Sirkulasi" },
+      });
+      (db.query.items.findMany as any).mockResolvedValue([
+        { id: "item-a", itemCode: "S-2023-727880-c2", inventoryCode: "INV-S-2023-727880-c1", createdAt: new Date("2024-01-01") },
+        { id: "item-b", itemCode: "S-2023-727880-c1", inventoryCode: "INV-S-2023-727880-c2", createdAt: new Date("2024-01-02") },
+      ]);
+
+      const setPayloads: any[] = [];
+      const mockTx = {
+        select: vi.fn().mockReturnValue({
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockResolvedValue([]),
+          }),
+        }),
+        update: vi.fn().mockImplementation(() => ({
+          set: vi.fn().mockImplementation((payload: any) => {
+            setPayloads.push(payload);
+            return {
+              where: vi.fn().mockReturnValue({
+                returning: vi.fn().mockResolvedValue([{ id: "mock", ...payload }]),
+              }),
+            };
+          }),
+        })),
+      };
+      (db.transaction as any).mockImplementation(async (fn: any) => fn(mockTx));
+
+      const result = await itemService.standardizeCodes("bib-swap");
+      expect(result.success).toBe(true);
+      // First 2 updates are phase 1 temporary codes (both itemCode AND inventoryCode must be temporary)
+      expect(setPayloads[0]).toMatchObject({
+        itemCode: "TEMP-STD-item-a",
+        inventoryCode: "TEMP-INV-item-a",
+      });
+      expect(setPayloads[1]).toMatchObject({
+        itemCode: "TEMP-STD-item-b",
+        inventoryCode: "TEMP-INV-item-b",
+      });
+    });
+
+    it("should skip copy numbers already occupied by soft-deleted or other items", async () => {
+      (db.query.bibliographies.findFirst as any).mockResolvedValue({
+        id: "8a4e10fc-2aa7-4b7c-8945-19c47dee0cc5",
+        title: "Test Collision",
+        collectionType: { code: "S", name: "Sirkulasi" },
+      });
+      (db.query.items.findMany as any).mockResolvedValue([
+        { id: "032381c1-0172-45b4-a268-9c94f7ae0ca5", itemCode: "S-2023-727880-c2", createdAt: new Date("2024-01-01") },
+        { id: "item-new", itemCode: "ITEM-999", createdAt: new Date("2024-01-02") },
+      ]);
+
+      const assignedCodes: string[] = [];
+      const mockTx = {
+        select: vi.fn().mockReturnValue({
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockResolvedValue([
+              { itemCode: "S-2023-727880-c1", inventoryCode: "INV-S-2023-727880-c1" },
+            ]),
+          }),
+        }),
+        update: vi.fn().mockImplementation(() => ({
+          set: vi.fn().mockImplementation((payload: any) => {
+            if (!String(payload.itemCode || "").startsWith("TEMP-STD-")) {
+              assignedCodes.push(payload.itemCode);
+            }
+            return {
+              where: vi.fn().mockReturnValue({
+                returning: vi.fn().mockResolvedValue([{ id: "mock", ...payload }]),
+              }),
+            };
+          }),
+        })),
+      };
+      (db.transaction as any).mockImplementation(async (fn: any) => fn(mockTx));
+
+      const result = await itemService.standardizeCodes("8a4e10fc-2aa7-4b7c-8945-19c47dee0cc5");
+      expect(result.success).toBe(true);
+      expect(assignedCodes).toEqual(["S-2023-727880-c2", "S-2023-727880-c3"]);
+    });
+
+    it("should return graceful error instead of throwing raw 500 on 23505 unique violation", async () => {
+      (db.query.bibliographies.findFirst as any).mockResolvedValue({
+        id: "bib-err",
+        title: "Test Unique Err",
+        collectionType: { code: "S", name: "Sirkulasi" },
+      });
+      (db.query.items.findMany as any).mockResolvedValue([
+        { id: "1", itemCode: "S-2023-727880-c1", createdAt: new Date("2024-01-01") },
+      ]);
+      const uniqueErr: any = new Error("Failed query");
+      uniqueErr.cause = { code: "23505", detail: "Key (inventory_code)=(INV-S-2023-727880-c1) already exists." };
+      (db.transaction as any).mockRejectedValueOnce(uniqueErr);
+
+      const result = await itemService.standardizeCodes("bib-err");
+      expect(result.success).toBe(false);
+      expect(result.message).toMatch(/sudah digunakan|duplikat|konflik/i);
+    });
   });
 
   describe("maintenance status support", () => {

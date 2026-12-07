@@ -1,6 +1,6 @@
 import { db } from "../../../db";
 import { items, bibliographies, locations, logs, loans } from "../../../db/schema";
-import { eq, and, like, ilike, or, isNull, sql, asc, desc } from "drizzle-orm";
+import { eq, and, ne, like, ilike, or, isNull, isNotNull, sql, asc, desc } from "drizzle-orm";
 import type { CreateItemData, BulkCreateItemData, UpdateItemData } from "../validation/item.validation";
 import { syncCollectionAvailableStock } from "../../shared/utils/stock-sync";
 import reservationService from "../../reservation/service/reservation.service";
@@ -490,6 +490,9 @@ export class ItemService {
         if (detail.includes('item_code') || detail.includes('item_item_code')) {
           return { success: false, message: "item_code already exists" };
         }
+        if (detail.includes('inventory_code') || detail.includes('item_inventory_code')) {
+          return { success: false, message: "inventory_code already exists" };
+        }
         if (detail.includes('qr_token') || detail.includes('item_qr_token')) {
           return { success: false, message: "QR token collision, please retry" };
         }
@@ -637,37 +640,99 @@ export class ItemService {
       }
     }
 
+    // Batasi panjang prefix agar INV-<prefix>-c<n> selalu muat dalam varchar(50)
+    if (canonicalPrefix.length > 40) {
+      canonicalPrefix = canonicalPrefix.slice(0, 40).replace(/-+$/g, "");
+    }
+
     // 2. Perbarui seluruh kode eksemplar dalam transaksi atomic
     const updatedItems: any[] = [];
-    await db.transaction(async (tx) => {
-      // Tahap 1: Berikan temporary code untuk menghindari duplicate unique constraint
-      for (let i = 0; i < activeItems.length; i++) {
-        const it = activeItems[i];
-        await tx.update(items)
-          .set({ itemCode: `TEMP-STD-${it.id}` })
-          .where(eq(items.id, it.id));
-      }
+    try {
+      await db.transaction(async (tx) => {
+        // Tahap 1: Pindahkan itemCode dan inventoryCode ke nilai sementara
+        // agar pertukaran urutan / kode antar-eksemplar tidak memicu unique violation
+        for (let i = 0; i < activeItems.length; i++) {
+          const it = activeItems[i];
+          await tx
+            .update(items)
+            .set({
+              itemCode: `TEMP-STD-${it.id}`,
+              inventoryCode: `TEMP-INV-${it.id}`,
+            })
+            .where(eq(items.id, it.id));
+        }
 
-      // Tahap 2: Terapkan format standar UMC: [canonicalPrefix]-c1, c2, ...
-      for (let i = 0; i < activeItems.length; i++) {
-        const it = activeItems[i];
-        const newCode = `${canonicalPrefix}-c${i + 1}`;
-        const newInvCode = `INV-${newCode}`;
-        const [updated] = await tx.update(items)
-          .set({
-            itemCode: newCode,
-            inventoryCode: newInvCode,
-            updatedAt: new Date(),
-          })
-          .where(eq(items.id, it.id))
-          .returning();
-        updatedItems.push(updated);
+        // Kumpulkan kode yang sudah dipakai oleh item soft-deleted atau bibliografi lain
+        const occupiedItemCodes = new Set<string>();
+        const occupiedInventoryCodes = new Set<string>();
+        if (typeof (tx as any).select === "function") {
+          const conflictingRows = await tx
+            .select({
+              itemCode: items.itemCode,
+              inventoryCode: items.inventoryCode,
+            })
+            .from(items)
+            .where(
+              and(
+                or(ne(items.bibliographyId, bibliographyId), isNotNull(items.deletedAt)),
+                or(
+                  ilike(items.itemCode, `${canonicalPrefix}-c%`),
+                  ilike(items.inventoryCode, `INV-${canonicalPrefix}-c%`)
+                )
+              )
+            );
+          for (const row of conflictingRows || []) {
+            if (row.itemCode) occupiedItemCodes.add(String(row.itemCode).toUpperCase());
+            if (row.inventoryCode) occupiedInventoryCodes.add(String(row.inventoryCode).toUpperCase());
+          }
+        }
+
+        // Tahap 2: Terapkan format standar UMC: [canonicalPrefix]-c1, c2, ... sambil melewati nomor yang bentrok
+        let nextCopyNum = 1;
+        for (let i = 0; i < activeItems.length; i++) {
+          const it = activeItems[i];
+          let newCode = `${canonicalPrefix}-c${nextCopyNum}`;
+          let newInvCode = `INV-${newCode}`;
+
+          while (
+            occupiedItemCodes.has(newCode.toUpperCase()) ||
+            occupiedInventoryCodes.has(newInvCode.toUpperCase())
+          ) {
+            nextCopyNum += 1;
+            newCode = `${canonicalPrefix}-c${nextCopyNum}`;
+            newInvCode = `INV-${newCode}`;
+          }
+
+          occupiedItemCodes.add(newCode.toUpperCase());
+          occupiedInventoryCodes.add(newInvCode.toUpperCase());
+          nextCopyNum += 1;
+
+          const [updated] = await tx
+            .update(items)
+            .set({
+              itemCode: newCode,
+              inventoryCode: newInvCode,
+              updatedAt: new Date(),
+            })
+            .where(eq(items.id, it.id))
+            .returning();
+          updatedItems.push(updated);
+        }
+      });
+    } catch (err: any) {
+      if (err?.cause?.code === "23505" || err?.code === "23505") {
+        return {
+          success: false,
+          message:
+            "Terjadi konflik kode eksemplar atau inventaris yang sudah digunakan oleh data lain. Gunakan prefix kustom yang berbeda.",
+        };
       }
-    });
+      throw err;
+    }
 
     return {
       success: true,
-      message: `Berhasil menyeragamkan ${updatedItems.length} eksemplar ke format ${canonicalPrefix}-c1..c${updatedItems.length}`,
+      message: `Berhasil menyeragamkan ${updatedItems.length} eksemplar ke format ${canonicalPrefix}`,
       data: {
         canonicalPrefix,
         updatedCount: updatedItems.length,

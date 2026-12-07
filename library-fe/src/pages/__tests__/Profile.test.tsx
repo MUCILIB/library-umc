@@ -22,7 +22,7 @@ vi.mock("@/hooks/useToast", () => ({
   }),
 }));
 
-const mockSessionData = {
+let mockSessionData = {
   user: { id: "u1", name: "Baji", email: "baji@gmail.com", role: "member" },
 };
 
@@ -173,5 +173,80 @@ describe("Profile Page - Text Limitation, Disallowed Characters Warning, and Gea
     expect(screen.getByText("Kembalikan Data Form")).toBeInTheDocument();
     expect(screen.getByText("Muat Ulang Profil")).toBeInTheDocument();
     expect(screen.getByText("Ubah Kata Sandi")).toBeInTheDocument();
+  });
+});
+
+describe("Profile Page - NIM/NIDN Conditional Label & Numeric Validation", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockSessionData = {
+      user: { id: "u1", name: "Baji", email: "baji@umc.ac.id", role: "student" },
+    };
+  });
+
+  it("menampilkan label NIM untuk mahasiswa dan menolak input selain angka", async () => {
+    mockGetMyProfile.mockResolvedValue({
+      user: { id: "u1", name: "Baji", email: "baji@umc.ac.id" },
+      memberType: "student",
+      isExternal: false,
+      nimNidn: "230511001",
+      faculty: "Fakultas Teknik",
+      phone: "08123456789",
+    });
+
+    render(<Profile />);
+
+    await waitFor(() => {
+      expect(screen.getByText("NIM")).toBeInTheDocument();
+    });
+
+    const nimInput = screen.getByDisplayValue("230511001");
+    expect(nimInput).toHaveAttribute("inputMode", "numeric");
+
+    fireEvent.change(nimInput, { target: { value: "230511-ABC" } });
+    expect(screen.getByText("NIM hanya boleh berisi angka.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Simpan Perubahan" })).toBeDisabled();
+  });
+
+  it("menampilkan label NIDN untuk dosen dan staf", async () => {
+    for (const memberType of ["lecturer", "staff"]) {
+      mockSessionData = {
+        user: { id: "u1", name: "Baji", email: "baji@umc.ac.id", role: memberType },
+      };
+      mockGetMyProfile.mockResolvedValue({
+        user: { id: "u1", name: "Baji", email: "baji@umc.ac.id" },
+        memberType,
+        isExternal: false,
+        nimNidn: "0412345678",
+        faculty: "Fakultas Teknik",
+        phone: "08123456789",
+      });
+
+      const { unmount } = render(<Profile />);
+      await waitFor(() => {
+        expect(screen.getByText("NIDN")).toBeInTheDocument();
+      });
+      unmount();
+    }
+  });
+
+  it("menampilkan label NIM/NIDN untuk role lainnya", async () => {
+    mockSessionData = {
+      user: { id: "u1", name: "Admin", email: "admin@umc.ac.id", role: "super_admin" },
+    };
+    mockGetMyProfile.mockResolvedValue({
+      user: { id: "u1", name: "Admin", email: "admin@umc.ac.id" },
+      memberType: "super_admin",
+      isExternal: false,
+      nimNidn: "123456",
+      faculty: "UPT Perpustakaan",
+      phone: "08123456789",
+    });
+
+    render(<Profile />);
+
+    await waitFor(() => {
+      expect(screen.getByText("NIM/NIDN")).toBeInTheDocument();
+    });
   });
 });

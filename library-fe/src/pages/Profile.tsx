@@ -20,6 +20,7 @@ import { getSavedBookIds, syncBookmarksFromDb } from "@/utils/bookmarks";
 import { Settings, Mail, BookOpen, Clock, AlertCircle, Bookmark, CreditCard, Sparkles, GraduationCap, ChevronRight, ChevronDown, Check, SlidersHorizontal, Camera, Loader2, RotateCcw, RefreshCw, KeyRound } from "lucide-react";
 import type { AuthUser } from "@/types/auth";
 import { getUserAvatar } from "@/lib/avatar";
+import { getIdentityNumberLabel } from "@/lib/identityLabel";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Dialog,
@@ -39,7 +40,11 @@ import { cn } from "@/utils/utils";
 
 const FORBIDDEN_CHARS_PATTERN = /[<>{};"\\`^*|=$~]/;
 
-const validateField = (name: string, value: string): string => {
+const validateField = (
+  name: string,
+  value: string,
+  identityLabel: string = "NIM/NIDN"
+): string => {
   if (!value) return "";
 
   if (FORBIDDEN_CHARS_PATTERN.test(value)) {
@@ -53,14 +58,14 @@ const validateField = (name: string, value: string): string => {
   }
 
   if (name === "nimNidn") {
+    if (!/^\d+$/.test(value)) {
+      return `${identityLabel} hanya boleh berisi angka.`;
+    }
     if (value.length < 4) {
-      return "NIM / NIDN minimal 4 karakter.";
+      return `${identityLabel} minimal 4 digit angka.`;
     }
     if (value.length > 30) {
-      return "NIM / NIDN maksimal 30 karakter.";
-    }
-    if (!/^[a-zA-Z0-9.\-/]+$/.test(value)) {
-      return "Hanya boleh huruf, angka, titik (.), strip (-), atau garis miring (/).";
+      return `${identityLabel} maksimal 30 digit angka.`;
     }
   }
 
@@ -180,9 +185,12 @@ const Profile = () => {
         setFormData(initialForm);
 
         // Pre-validate existing values in case data contains invalid chars
+        const fetchedLabel = getIdentityNumberLabel(
+          data.memberType ?? (session?.user as AuthUser | undefined)?.role
+        );
         const initialErrors: Record<string, string> = {};
         Object.entries(initialForm).forEach(([k, v]) => {
-          const err = validateField(k, v);
+          const err = validateField(k, v, fetchedLabel);
           if (err) initialErrors[k] = err;
         });
         setValidationErrors(initialErrors);
@@ -265,9 +273,13 @@ const Profile = () => {
     void fetchProfileCounters();
   }, [currentUserId]);
 
+  const activeIdentityLabel = getIdentityNumberLabel(
+    profile?.memberType ?? (session?.user as AuthUser | undefined)?.role
+  );
+
   const handleInputChange = (field: keyof UpdateProfilePayload, val: string) => {
     setFormData((prev) => ({ ...prev, [field]: val }));
-    const err = validateField(field, val);
+    const err = validateField(field, val, activeIdentityLabel);
     setValidationErrors((prev) => {
       const next = { ...prev };
       if (err) {
@@ -291,7 +303,7 @@ const Profile = () => {
       setFormData(initialForm);
       const initialErrors: Record<string, string> = {};
       Object.entries(initialForm).forEach(([k, v]) => {
-        const err = validateField(k, v);
+        const err = validateField(k, v, activeIdentityLabel);
         if (err) initialErrors[k] = err;
       });
       setValidationErrors(initialErrors);
@@ -312,9 +324,12 @@ const Profile = () => {
         phone: data.phone || ""
       };
       setFormData(newForm);
+      const refreshedLabel = getIdentityNumberLabel(
+        data.memberType ?? (session?.user as AuthUser | undefined)?.role
+      );
       const initialErrors: Record<string, string> = {};
       Object.entries(newForm).forEach(([k, v]) => {
-        const err = validateField(k, v);
+        const err = validateField(k, v, refreshedLabel);
         if (err) initialErrors[k] = err;
       });
       setValidationErrors(initialErrors);
@@ -428,7 +443,7 @@ const Profile = () => {
     const errors: Record<string, string> = {};
     for (const field of fieldsToValidate) {
       const val = formData[field] || "";
-      const err = validateField(field, val);
+      const err = validateField(field, val, activeIdentityLabel);
       if (err) {
         errors[field] = err;
       }
@@ -1008,15 +1023,21 @@ const Profile = () => {
                       <>
                         <div className="space-y-1.5">
                           <div className="flex items-center justify-between">
-                            <label className="text-xs font-semibold text-foreground">
-                              NIM / NIDN
+                            <label
+                              htmlFor="profile-identity-number"
+                              className="text-xs font-semibold text-foreground"
+                            >
+                              {activeIdentityLabel}
                             </label>
                             <span className="text-[10px] text-muted-foreground font-mono">
                               {(formData.nimNidn || "").length}/30 (Min 4)
                             </span>
                           </div>
                           <input
+                            id="profile-identity-number"
                             type="text"
+                            inputMode="numeric"
+                            pattern="[0-9]*"
                             maxLength={30}
                             value={formData.nimNidn || ""}
                             onChange={(e) =>
@@ -1028,7 +1049,11 @@ const Profile = () => {
                                 ? "border-destructive focus-visible:ring-1 focus-visible:ring-destructive"
                                 : "border-input focus-visible:ring-1 focus-visible:ring-ring"
                             )}
-                            placeholder="22010199"
+                            placeholder={
+                              activeIdentityLabel === "NIDN"
+                                ? "0412345678"
+                                : "22010199"
+                            }
                           />
                           {validationErrors.nimNidn && (
                             <p className="text-xs text-destructive flex items-center gap-1 mt-1 font-medium">
@@ -1174,7 +1199,7 @@ const Profile = () => {
 
                   <div className="pt-2 flex items-center justify-between border-t border-border">
                     <p className="text-[11px] text-muted-foreground">
-                      Pastikan nomor kontak dan NIM/NIDN sesuai dengan data kampus.
+                      Pastikan nomor kontak dan {activeIdentityLabel} sesuai dengan data kampus.
                     </p>
                     <button
                       type="submit"

@@ -2,7 +2,7 @@ import z from "zod";
 
 const FORBIDDEN_CHARS_REGEX = /^[^<>{};"\\`^*|=$~]*$/;
 const PHONE_REGEX = /^[0-9+\-\s()]*$/;
-const NIM_REGEX = /^[a-zA-Z0-9.\-/]*$/;
+const NIM_REGEX = /^\d*$/;
 
 export const updateProfileSchema = z.object({
   name: z
@@ -14,9 +14,9 @@ export const updateProfileSchema = z.object({
     .or(z.literal("")),
   nimNidn: z
     .string()
-    .min(4, "NIM/NIDN minimal 4 karakter")
-    .max(30, "NIM/NIDN maksimal 30 karakter")
-    .regex(NIM_REGEX, "NIM/NIDN hanya boleh berisi huruf, angka, titik, strip (-), atau garis miring (/)")
+    .min(4, "NIM/NIDN minimal 4 digit angka")
+    .max(30, "NIM/NIDN maksimal 30 digit angka")
+    .regex(NIM_REGEX, "NIM/NIDN hanya boleh berisi angka")
     .optional()
     .or(z.literal("")),
   faculty: z

@@ -785,6 +785,15 @@ export const UserService = {
         return trimmed.length > 0 ? trimmed : null;
       };
 
+      const cleanedNim = cleanNullable(payload.nimNidn);
+      if (cleanedNim && !/^\d+$/.test(cleanedNim)) {
+        return {
+          success: false,
+          message: "NIM/NIDN hanya boleh berisi angka",
+          data: null,
+        };
+      }
+
       const now = new Date();
       await db.transaction(async (tx) => {
         if (typeof payload.name === "string" && payload.name.trim()) {

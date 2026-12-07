@@ -34,6 +34,7 @@ import { useToast } from "@/hooks/useToast";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { getUserAvatar } from "@/lib/avatar";
+import { getIdentityNumberLabel } from "@/lib/identityLabel";
 import {
   cardStatusClass,
   cardStatusLabel,
@@ -151,6 +152,12 @@ export default function UserDetailPage() {
     if (!userId) return;
     if (!form.name.trim()) {
       showErrorToast("Validasi Gagal", "Nama lengkap wajib diisi.");
+      return;
+    }
+    const trimmedIdentity = form.nimNidn.trim();
+    const identityLabel = getIdentityNumberLabel(detail?.memberType || detail?.role);
+    if (trimmedIdentity && !/^\d+$/.test(trimmedIdentity)) {
+      showErrorToast("Validasi Gagal", `${identityLabel} hanya boleh berisi angka.`);
       return;
     }
 
@@ -328,11 +335,13 @@ export default function UserDetailPage() {
                       htmlFor="detail-nim"
                       className="block text-xs font-semibold text-muted-foreground mb-1"
                     >
-                      NIM / NIDN
+                      {getIdentityNumberLabel(detail.memberType || detail.role)}
                     </label>
                     <input
                       id="detail-nim"
                       type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
                       value={form.nimNidn}
                       onChange={(e) => setForm({ ...form, nimNidn: e.target.value })}
                       className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground font-mono"
@@ -480,7 +489,9 @@ export default function UserDetailPage() {
                   <dd className="font-semibold text-foreground">{detail.name || "-"}</dd>
                 </div>
                 <div className="rounded-xl bg-muted/40 p-3.5 border border-border/60">
-                  <dt className="text-xs text-muted-foreground mb-1">NIM / NIDN</dt>
+                  <dt className="text-xs text-muted-foreground mb-1">
+                    {getIdentityNumberLabel(detail.memberType || detail.role)}
+                  </dt>
                   <dd className="font-mono font-semibold text-foreground">
                     {detail.nimNidn || "-"}
                   </dd>
