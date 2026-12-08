@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { UserService } from "../service/user.service";
 import { db } from "../../../db";
+import { session as sessionTable, loans as loansTable, reservations as reservationsTable, Users as usersTable } from "../../../db/schema";
 
 vi.mock("../../../db", () => {
   const mockOrderBy = vi.fn().mockResolvedValue([
@@ -478,6 +479,96 @@ describe("UserService", () => {
       expect(res.data?.studyProgram).toBe("Sistem Informasi");
       expect(res.data?.address).toBe("Jl. Perjuangan No. 10");
       detailSpy.mockRestore();
+    });
+  });
+
+  describe("updateUserBanStatus", () => {
+    it("should revoke active sessions and cancel pending loans & waiting reservations when banning a user", async () => {
+      vi.mocked(db.query.Users.findFirst).mockResolvedValueOnce({
+        id: "user-bad",
+        role: "student",
+        banned: false,
+      } as any);
+
+      const deletedTables: any[] = [];
+      const updatedTargets: Array<{ table: any; payload: any }> = [];
+
+      const txMock = {
+        select: vi.fn().mockReturnValue({
+          from: vi.fn().mockImplementation((table: any) => ({
+            where: vi.fn().mockImplementation(() => {
+              if (table === loansTable) {
+                return Promise.resolve([{ id: "loan-pending-1", itemId: "item-locked-1" }]);
+              }
+              const rows = [{ count: 1 }] as any;
+              rows.for = vi.fn().mockResolvedValue([{ id: "bib-1" }]);
+              return rows;
+            }),
+          })),
+        }),
+        delete: vi.fn().mockImplementation((table: any) => {
+          deletedTables.push(table);
+          return { where: vi.fn().mockResolvedValue([]) };
+        }),
+        update: vi.fn().mockImplementation((table: any) => ({
+          set: vi.fn().mockImplementation((payload: any) => {
+            updatedTargets.push({ table, payload });
+            return {
+              where: vi.fn().mockReturnValue({
+                returning: vi.fn().mockResolvedValue([
+                  {
+                    id: "user-bad",
+                    name: "Bad User",
+                    email: "bad@umc.ac.id",
+                    image: null,
+                    role: "student",
+                    banned: true,
+                  },
+                ]),
+              }),
+            };
+          }),
+        })),
+        query: {
+          members: {
+            findFirst: vi.fn().mockResolvedValueOnce({ id: "mem-bad", userId: "user-bad" }),
+          },
+          items: {
+            findFirst: vi.fn().mockResolvedValueOnce({ bibliographyId: "bib-1" }),
+          },
+        },
+      };
+
+      vi.mocked(db.transaction).mockImplementationOnce(async (cb: any) => cb(txMock));
+
+      const res = await UserService.updateUserBanStatus(
+        "user-bad",
+        true,
+        "admin-1",
+        "Pelanggaran"
+      );
+
+      expect(res.success).toBe(true);
+      expect(res.data?.banned).toBe(true);
+      expect(deletedTables).toContain(sessionTable);
+      expect(
+        updatedTargets.some(
+          (u) => u.table === usersTable && u.payload.banned === true
+        )
+      ).toBe(true);
+      expect(
+        updatedTargets.some(
+          (u) =>
+            u.table === loansTable &&
+            u.payload.status === "rejected" &&
+            u.payload.verificationToken === null
+        )
+      ).toBe(true);
+      expect(
+        updatedTargets.some(
+          (u) => u.table === reservationsTable && u.payload.status === "canceled"
+        )
+      ).toBe(true);
     });
   });
 });

@@ -91,6 +91,40 @@ app.get(["/api/auth/get-session", "/auth/get-session"], async (req, res, next) =
   }
 });
 
+// Block banned or soft-deleted users before credential sign-in creates any session
+app.post("/api/auth/sign-in/email", async (req, res, next) => {
+  try {
+    const rawEmail = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
+    if (rawEmail) {
+      const { db } = await import("./db");
+      const { Users } = await import("./db/schema");
+      const { eq, sql } = await import("drizzle-orm");
+      const { isUserBanned, formatBannedUserMessage } = await import("./utils/user-ban-policy");
+      const targetUser = await db.query.Users.findFirst({
+        where: sql`lower(${Users.email}) = ${rawEmail}`,
+        columns: {
+          id: true,
+          banned: true,
+          banReason: true,
+          banExpires: true,
+          deletedAt: true,
+        },
+      });
+      if (isUserBanned(targetUser)) {
+        return res.status(403).json({
+          success: false,
+          code: "USER_BANNED",
+          message: formatBannedUserMessage(targetUser?.banReason),
+          data: null,
+        });
+      }
+    }
+    next();
+  } catch (error) {
+    next(error);
+  }
+});
+
 // Better Auth Handler — harus SEBELUM custom routes
 // agar semua /api/auth/* (sign-in/email, sign-up/email, dll) ditangani oleh
 // better-auth yang bisa meng-set cookie session ke browser

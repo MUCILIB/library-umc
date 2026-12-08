@@ -467,4 +467,22 @@ describe("LoanController Unit Tests", () => {
       expect(forbiddenRes.status).toBe(403);
     });
   });
+
+  describe("Banned Borrower Error Responses", () => {
+    it("POST /loans/request mengembalikan 403 (bukan 500) jika akun pemustaka diblokir", async () => {
+      vi.spyOn(MemberService.prototype, "getBorrowEligibilityByUserId").mockResolvedValueOnce({
+        success: false,
+        message: "Akun Anda telah diblokir dan tidak dapat mengakses layanan perpustakaan.",
+        data: null,
+      });
+
+      const response = await request(app)
+        .post("/loans/request")
+        .send({ bibliographyId: "11111111-1111-4111-8111-111111111111" });
+
+      expect(response.status).toBe(403);
+      expect(response.body.success).toBe(false);
+      expect(response.body.message).toMatch(/diblokir/i);
+    });
+  });
 });

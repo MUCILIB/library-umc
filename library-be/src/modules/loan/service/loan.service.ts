@@ -25,6 +25,10 @@ import {
 } from "../validation/loan.validation";
 import { evidenceStorageService } from "../../repository/service/storage.service";
 import { buildEvidenceSignatureFilename } from "../../../utils/filename";
+import {
+  formatBannedUserMessage,
+  isUserBanned,
+} from "../../../utils/user-ban-policy";
 
 const notificationService = new NotificationService();
 
@@ -77,6 +81,19 @@ export class LoanService {
     return activeRows[0] ?? null;
   }
 
+  private async assertBorrowerNotBanned(txOrDb: any, memberId: string) {
+    if (!memberId || typeof txOrDb?.query?.members?.findFirst !== "function") {
+      return;
+    }
+    const memberRecord = await txOrDb.query.members.findFirst({
+      where: and(eq(members.id, memberId), isNull(members.deletedAt)),
+      with: { user: true },
+    });
+    if (isUserBanned(memberRecord?.user)) {
+      throw new Error(formatBannedUserMessage(memberRecord?.user?.banReason));
+    }
+  }
+
   /**
    * 1. Mahasiswa Request Pinjam Buku
    */
@@ -88,6 +105,8 @@ export class LoanService {
     notes?: string,
     requestedItemId?: string
   ) {
+    await this.assertBorrowerNotBanned(db, memberId);
+
     // Validasi batas waktu & tanggal mutlak terhadap jam server WIB sebelum transaksi
     const dateCheck = validateLoanDatesWindow({
       loanDate: reqLoanDate,
@@ -122,6 +141,8 @@ export class LoanService {
     const expiresAt = new Date(Date.now() + 20 * 60 * 1000); // 20 menit
 
     const loan = await db.transaction(async (tx) => {
+      await this.assertBorrowerNotBanned(tx, memberId);
+
       // Resolusi item spesifik (jika dipilih) atau apakah bibliographyId adalah ID item langsung
       let targetBibId = bibliographyId;
       const itemLookupId = requestedItemId || bibliographyId;
@@ -357,6 +378,10 @@ export class LoanService {
       throw new Error(
         `Data pemustaka tidak ditemukan berdasarkan identifikasi '${cleanMemberId}'. Pastikan Nomor Kartu Anggota atau NIM/NIDN sudah benar.`
       );
+    }
+
+    if (isUserBanned(member.user)) {
+      throw new Error(formatBannedUserMessage(member.user?.banReason));
     }
 
     if (member.cardStatus !== "active" || !member.cardNumber) {
@@ -644,6 +669,10 @@ export class LoanService {
       throw new Error("Token invalid atau peminjaman sudah di proses");
     }
 
+    if (isUserBanned(loan.member?.user)) {
+      throw new Error(formatBannedUserMessage(loan.member?.user?.banReason));
+    }
+
     if (new Date() > (loan.verificationExpiresAt ?? new Date(0))) {
       throw new Error("Token telah kadaluarsa. Silakan request ulang.");
     }
@@ -677,6 +706,10 @@ export class LoanService {
 
       if (!loanData) {
         throw new Error("Data peminjaman tidak ditemukan");
+      }
+
+      if (isUserBanned(loanData.member?.user)) {
+        throw new Error(formatBannedUserMessage(loanData.member?.user?.banReason));
       }
 
       // Kunci baris item secara atomik agar tidak terjadi race condition saat approval
@@ -1366,12 +1399,17 @@ export class LoanService {
         isNull(loans.deletedAt)
       ),
       with: {
-        item: true
+        item: true,
+        member: { with: { user: true } }
       }
     });
 
     if (!loan) {
       throw new Error("Data peminjaman tidak ditemukan.");
+    }
+
+    if (isUserBanned((loan as any).member?.user)) {
+      throw new Error(formatBannedUserMessage((loan as any).member?.user?.banReason));
     }
 
     // 2. Validasi kepemilikan
@@ -1460,12 +1498,17 @@ export class LoanService {
           isNull(loans.deletedAt)
         ),
         with: {
-          item: true
+          item: true,
+          member: { with: { user: true } }
         }
       });
 
       if (!loan) {
         throw new Error("Data peminjaman tidak ditemukan.");
+      }
+
+      if (isUserBanned((loan as any).member?.user)) {
+        throw new Error(formatBannedUserMessage((loan as any).member?.user?.banReason));
       }
 
       if (loan.extensionStatus !== "pending") {

@@ -17,6 +17,10 @@ import { db } from "../../../db";
 import { members } from "../../../db/schema";
 import { eq, and, isNull } from "drizzle-orm";
 import { buildReceiptPdfFilename } from "../../../utils/filename";
+import {
+  formatBannedUserMessage,
+  isUserBanned,
+} from "../../../utils/user-ban-policy";
 
 const loanService = new LoanService();
 const memberService = new MemberService();
@@ -45,17 +49,26 @@ export class LoanController {
       ) {
         const targetMember = await db.query.members.findFirst({
           where: and(eq(members.id, requestedMemberId), isNull(members.deletedAt)),
+          with: { user: true },
         });
-        if (targetMember) {
-          if (targetMember.cardStatus !== "active" || !targetMember.cardNumber) {
-            return sendError(
-              res,
-              "Member belum memiliki kartu anggota yang aktif dan diterbitkan. Peminjaman hanya dapat dilakukan jika kartu sudah terbit.",
-              400
-            );
-          }
-          memberIdToUse = targetMember.id;
+        if (!targetMember) {
+          return sendError(res, "Profil member tidak ditemukan.", 404);
         }
+        if (isUserBanned(targetMember.user)) {
+          return sendError(
+            res,
+            formatBannedUserMessage(targetMember.user?.banReason),
+            403
+          );
+        }
+        if (targetMember.cardStatus !== "active" || !targetMember.cardNumber) {
+          return sendError(
+            res,
+            "Member belum memiliki kartu anggota yang aktif dan diterbitkan. Peminjaman hanya dapat dilakukan jika kartu sudah terbit.",
+            400
+          );
+        }
+        memberIdToUse = targetMember.id;
       }
 
       if (!memberIdToUse) {
@@ -63,7 +76,10 @@ export class LoanController {
           req.user.id
         );
         if (!eligibility.success || !eligibility.data?.memberId) {
-          return sendError(res, eligibility.message, 400);
+          const statusCode = eligibility.message?.toLowerCase().includes("diblokir")
+            ? 403
+            : 400;
+          return sendError(res, eligibility.message, statusCode);
         }
         memberIdToUse = eligibility.data.memberId;
       }
@@ -91,6 +107,9 @@ export class LoanController {
 
       sendSuccess(res, "Permintaan peminjaman berhasil diajukan", result);
     } catch (error: any) {
+      if (error?.message?.toLowerCase().includes("diblokir")) {
+        return sendError(res, error.message, 403);
+      }
       if (
         error?.message &&
         (error.message.includes("tidak tersedia") ||
@@ -142,6 +161,9 @@ export class LoanController {
 
       sendSuccess(res, "Peminjaman langsung berhasil diproses", result, 201);
     } catch (error: any) {
+      if (error?.message?.toLowerCase().includes("diblokir")) {
+        return sendError(res, error.message, 403);
+      }
       if (
         error.message &&
         (error.message.includes("tidak ditemukan") ||
@@ -180,7 +202,10 @@ export class LoanController {
 
       const result = await loanService.verifyToken(token as string);
       sendSuccess(res, "Token berhasil diverifikasi", result);
-    } catch (error) {
+    } catch (error: any) {
+      if (error?.message?.toLowerCase().includes("diblokir")) {
+        return sendError(res, error.message, 403);
+      }
       next(error);
     }
   }
@@ -213,6 +238,9 @@ export class LoanController {
 
       sendSuccess(res, "Peminjaman berhasil diapprove", result);
     } catch (error: any) {
+      if (error?.message?.toLowerCase().includes("diblokir")) {
+        return sendError(res, error.message, 403);
+      }
       if (
         error?.message &&
         (error.message.includes("tidak ditemukan") ||
@@ -293,6 +321,9 @@ export class LoanController {
       sendSuccess(res, "Pemesanan berhasil dibatalkan", result);
     } catch (error: unknown) {
       const err = error as Error;
+      if (err?.message?.toLowerCase().includes("diblokir")) {
+        return sendError(res, err.message, 403);
+      }
       if (
         err.message &&
         (err.message.includes("tidak ditemukan") ||
@@ -555,6 +586,9 @@ export class LoanController {
 
       sendSuccess(res, result.message, result);
     } catch (error: any) {
+      if (error?.message?.toLowerCase().includes("diblokir")) {
+        return sendError(res, error.message, 403);
+      }
       if (
         error.message &&
         (error.message.includes("tidak ditemukan") ||
@@ -597,6 +631,9 @@ export class LoanController {
       sendSuccess(res, result.message, result.data);
     } catch (error: unknown) {
       const err = error as Error;
+      if (err?.message?.toLowerCase().includes("diblokir")) {
+        return sendError(res, err.message, 403);
+      }
       if (
         err.message &&
         (err.message.includes("sudah pernah diperpanjang") ||
@@ -636,6 +673,9 @@ export class LoanController {
       sendSuccess(res, result.message, result.data);
     } catch (error: unknown) {
       const err = error as Error;
+      if (err?.message?.toLowerCase().includes("diblokir")) {
+        return sendError(res, err.message, 403);
+      }
       if (
         err.message &&
         (err.message.includes("tidak ditemukan") ||
@@ -674,6 +714,9 @@ export class LoanController {
       sendSuccess(res, result.message, result.data);
     } catch (error: unknown) {
       const err = error as Error;
+      if (err?.message?.toLowerCase().includes("diblokir")) {
+        return sendError(res, err.message, 403);
+      }
       if (
         err.message &&
         (err.message.includes("tidak ditemukan") ||

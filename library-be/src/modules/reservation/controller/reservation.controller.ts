@@ -1,7 +1,7 @@
 import { type NextFunction, type Request, type Response } from "express";
 import reservationService from "../service/reservation.service";
 import { MemberService } from "../../member/service/member.service";
-import { BadRequestError } from "../../../exceptions/AppError";
+import { BadRequestError, ForbiddenError } from "../../../exceptions/AppError";
 import { createReservationSchema, getReservationsQuerySchema } from "../validation/reservation.validation";
 import { sendValidationError } from "../../../utils/api-utils";
 
@@ -33,8 +33,20 @@ class ReservationController {
         return sendValidationError(res, validation.error.flatten());
       }
 
-      const memberId = await this.getMemberId(req.user.id);
-      const result = await reservationService.createReservation(memberId, validation.data.bibliographyId);
+      const eligibility = await memberService.getBorrowEligibilityByUserId(
+        req.user.id,
+      );
+      if (!eligibility.success || !eligibility.data?.memberId) {
+        if (eligibility.message?.toLowerCase().includes("diblokir")) {
+          throw new ForbiddenError(eligibility.message);
+        }
+        throw new BadRequestError(eligibility.message);
+      }
+      const memberId = eligibility.data.memberId;
+      const result = await reservationService.createReservation(
+        memberId,
+        validation.data.bibliographyId,
+      );
 
       res.status(201).json(result);
     } catch (error) {

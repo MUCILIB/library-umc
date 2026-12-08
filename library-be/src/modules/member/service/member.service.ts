@@ -3,6 +3,10 @@ import { members, Users } from "../../../db/schema";
 import { eq, and, or, isNull } from "drizzle-orm";
 import { normalizeIndonesianPhone } from "../../../config/whatsapp";
 import { phoneOtpService } from "./phone-otp.service";
+import {
+  formatBannedUserMessage,
+  isUserBanned,
+} from "../../../utils/user-ban-policy";
 
 type ServiceResponse<T> = {
   success: boolean;
@@ -160,7 +164,8 @@ export class MemberService {
       }
 
       const member = await db.query.members.findFirst({
-        where: and(eq(members.userId, userId), isNull(members.deletedAt))
+        where: and(eq(members.userId, userId), isNull(members.deletedAt)),
+        with: { user: true },
       });
 
       if (!member) {
@@ -169,6 +174,26 @@ export class MemberService {
           message:
             "Profil member belum tersedia. Silakan sinkronisasi data GREAT terlebih dahulu.",
           data: null
+        };
+      }
+
+      if (isUserBanned(member.user)) {
+        return {
+          success: false,
+          message: formatBannedUserMessage(member.user?.banReason),
+          data: null
+        };
+      }
+
+      if (member.cardExpiresAt && new Date(member.cardExpiresAt) < new Date()) {
+        return {
+          success: false,
+          message: "Kartu member Anda sudah kedaluwarsa. Ajukan aktivasi ulang.",
+          data: {
+            memberId: member.id,
+            cardStatus: "expired",
+            cardNumber: member.cardNumber
+          }
         };
       }
 
@@ -255,7 +280,8 @@ export class MemberService {
   async requestMemberCard(userId: string): Promise<ServiceResponse<any>> {
     try {
       const member = await db.query.members.findFirst({
-        where: and(eq(members.userId, userId), isNull(members.deletedAt))
+        where: and(eq(members.userId, userId), isNull(members.deletedAt)),
+        with: { user: true },
       });
 
       if (!member) {
@@ -264,6 +290,26 @@ export class MemberService {
           message:
             "Profil member belum tersedia. Silakan sinkronisasi data GREAT terlebih dahulu.",
           data: null
+        };
+      }
+
+      if (isUserBanned(member.user)) {
+        return {
+          success: false,
+          message: formatBannedUserMessage(member.user?.banReason),
+          data: null
+        };
+      }
+
+      if (member.cardExpiresAt && new Date(member.cardExpiresAt) < new Date()) {
+        return {
+          success: false,
+          message: "Kartu member Anda sudah kedaluwarsa. Ajukan aktivasi ulang.",
+          data: {
+            memberId: member.id,
+            cardStatus: "expired",
+            cardNumber: member.cardNumber
+          }
         };
       }
 

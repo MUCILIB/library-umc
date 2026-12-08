@@ -1,13 +1,18 @@
 import crypto from "crypto";
 import { db } from "../../../db";
 import { eq, and, isNull, desc, asc, sql, inArray } from "drizzle-orm";
-import { reservations, items, bibliographies, loans } from "../../../db/schema";
+import { reservations, items, bibliographies, loans, members } from "../../../db/schema";
 import {
   BadRequestError,
+  ForbiddenError,
   NotFoundError,
   InternalServerError,
 } from "../../../exceptions/AppError";
 import { NotificationService } from "../../notification/service/notification.service";
+import {
+  formatBannedUserMessage,
+  isUserBanned,
+} from "../../../utils/user-ban-policy";
 
 const notificationService = new NotificationService();
 
@@ -21,6 +26,18 @@ class ReservationService {
    */
   async createReservation(memberId: string, bibliographyId: string) {
     try {
+      if (typeof (db.query as any)?.members?.findFirst === "function") {
+        const memberRecord = await db.query.members.findFirst({
+          where: and(eq(members.id, memberId), isNull(members.deletedAt)),
+          with: { user: true },
+        });
+        if (isUserBanned(memberRecord?.user)) {
+          throw new ForbiddenError(
+            formatBannedUserMessage(memberRecord?.user?.banReason),
+          );
+        }
+      }
+
       const bib = await db.query.bibliographies.findFirst({
         where: eq(bibliographies.id, bibliographyId),
       });
@@ -83,7 +100,11 @@ class ReservationService {
         data: reservation,
       };
     } catch (error) {
-      if (error instanceof BadRequestError || error instanceof NotFoundError) {
+      if (
+        error instanceof BadRequestError ||
+        error instanceof NotFoundError ||
+        error instanceof ForbiddenError
+      ) {
         throw error;
       }
       console.error("ReservationService.createReservation Error:", error);
@@ -273,7 +294,11 @@ class ReservationService {
         data: updated,
       };
     } catch (error) {
-      if (error instanceof BadRequestError || error instanceof NotFoundError) {
+      if (
+        error instanceof BadRequestError ||
+        error instanceof NotFoundError ||
+        error instanceof ForbiddenError
+      ) {
         throw error;
       }
       console.error("ReservationService.cancelReservation Error:", error);
@@ -346,6 +371,14 @@ class ReservationService {
 
       for (const resv of waitingReservations) {
         if (freeItems.length === 0) break;
+
+        if (isUserBanned(resv.member?.user)) {
+          await db
+            .update(reservations)
+            .set({ status: "canceled", updatedAt: new Date() })
+            .where(eq(reservations.id, resv.id));
+          continue;
+        }
 
         // Pastikan member tidak melebihi batas maksimal 3 pinjaman aktif/pending
         const memberOpenLoans = await db.query.loans.findMany({

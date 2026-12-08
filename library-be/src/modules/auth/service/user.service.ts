@@ -17,6 +17,8 @@ import {
 import { and, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import crypto from "crypto";
 import { hashPassword } from "better-auth/crypto";
+import { syncCollectionAvailableStock } from "../../shared/utils/stock-sync";
+import reservationService from "../../reservation/service/reservation.service";
 
 const ALLOWED_ROLES = [
   "super_admin",
@@ -448,29 +450,117 @@ export const UserService = {
         }
       }
 
-      const [updated] = await db
-        .update(Users)
-        .set({
-          banned,
-          banReason: banned ? banReason || "Diblokir oleh super admin" : null,
-          banExpires: null,
-          updatedAt: new Date()
-        })
-        .where(eq(Users.id, targetUserId))
-        .returning({
-          id: Users.id,
-          name: Users.name,
-          email: Users.email,
-          image: Users.image,
-          role: Users.role,
-          banned: Users.banned,
-          createdAt: Users.createdAt
-        });
+      const now = new Date();
+      const freedBibliographyIds = new Set<string>();
+
+      const updated = await db.transaction(async (tx) => {
+        const [updatedUser] = await tx
+          .update(Users)
+          .set({
+            banned,
+            banReason: banned ? banReason || "Diblokir oleh super admin" : null,
+            banExpires: null,
+            updatedAt: now
+          })
+          .where(eq(Users.id, targetUserId))
+          .returning({
+            id: Users.id,
+            name: Users.name,
+            email: Users.email,
+            image: Users.image,
+            role: Users.role,
+            banned: Users.banned,
+            createdAt: Users.createdAt
+          });
+
+        if (banned) {
+          // Cabut seluruh sesi aktif user agar langsung ter-logout di semua perangkat
+          await tx.delete(session).where(eq(session.userId, targetUserId));
+
+          const member = await tx.query.members.findFirst({
+            where: and(
+              eq(members.userId, targetUserId),
+              isNull(members.deletedAt)
+            ),
+          });
+
+          if (member) {
+            // Lepaskan pengajuan pinjaman 'pending' yang mengunci eksemplar buku
+            // (Pinjaman 'approved'/'extended' tetap dipertahankan sampai buku fisik dikembalikan)
+            const pendingLoans = await tx
+              .select({ id: loans.id, itemId: loans.itemId })
+              .from(loans)
+              .where(
+                and(
+                  eq(loans.memberId, member.id),
+                  eq(loans.status, "pending"),
+                  isNull(loans.deletedAt)
+                )
+              );
+
+            if (pendingLoans.length > 0) {
+              await tx
+                .update(loans)
+                .set({
+                  status: "rejected",
+                  verificationToken: null,
+                  notes: "Dibatalkan otomatis karena akun peminjam diblokir.",
+                  updatedAt: now,
+                })
+                .where(
+                  and(
+                    eq(loans.memberId, member.id),
+                    eq(loans.status, "pending"),
+                    isNull(loans.deletedAt)
+                  )
+                );
+
+              for (const pLoan of pendingLoans) {
+                const itemRow = await tx.query.items.findFirst({
+                  where: eq(items.id, pLoan.itemId),
+                  columns: { bibliographyId: true },
+                });
+                if (itemRow?.bibliographyId) {
+                  freedBibliographyIds.add(itemRow.bibliographyId);
+                }
+              }
+
+              for (const bibId of freedBibliographyIds) {
+                await syncCollectionAvailableStock(tx, bibId);
+              }
+            }
+
+            // Batalkan seluruh antrean reservasi aktif milik user yang diblokir
+            await tx
+              .update(reservations)
+              .set({ status: "canceled", updatedAt: now })
+              .where(
+                and(
+                  eq(reservations.memberId, member.id),
+                  eq(reservations.status, "waiting"),
+                  isNull(reservations.deletedAt)
+                )
+              );
+          }
+        }
+
+        return updatedUser ?? null;
+      });
+
+      if (banned && freedBibliographyIds.size > 0) {
+        for (const bibId of freedBibliographyIds) {
+          try {
+            await reservationService.fulfillNextReservation(bibId);
+          } catch {
+            // Non-blocking: kegagalan notifikasi reservasi tidak menggagalkan proses ban
+          }
+        }
+      }
 
       return {
         success: true,
         message: banned ? "User berhasil di-ban" : "User berhasil di-unban",
-        data: updated ?? null
+        data: updated
       };
     } catch (err) {
       console.error("[UserService] Error updating user ban status:", err);

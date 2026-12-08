@@ -4,9 +4,45 @@ import { db } from "../db";
 import { session as sessionTable, Users } from "../db/schema";
 import { and, eq, gt } from "drizzle-orm";
 import { verifyStreamTicket } from "./stream-ticket";
+import {
+  BANNED_USER_MESSAGE,
+  formatBannedUserMessage,
+  isUserBanned,
+} from "./user-ban-policy";
 
 // Definisi Role seuai schema/better-auth
 import { ROLES, type Role } from "./auth-types";
+
+export { BANNED_USER_MESSAGE, formatBannedUserMessage, isUserBanned };
+
+async function getLiveBanState(userId: string) {
+  if (!userId || typeof db?.query?.Users?.findFirst !== "function") {
+    return null;
+  }
+  try {
+    return await db.query.Users.findFirst({
+      where: eq(Users.id, userId),
+      columns: {
+        id: true,
+        banned: true,
+        banReason: true,
+        banExpires: true,
+        deletedAt: true,
+      },
+    });
+  } catch {
+    return null;
+  }
+}
+
+async function revokeSessionsForBlockedUser(userId: string) {
+  if (!userId || typeof db?.delete !== "function") return;
+  try {
+    await db.delete(sessionTable).where(eq(sessionTable.userId, userId));
+  } catch {
+    // Non-blocking cleanup when DB mock omits delete
+  }
+}
 
 /**
  * GET current session from request headers (Server-side check)
@@ -36,6 +72,10 @@ export async function getSession(req: Request) {
   if (req.query && typeof req.query.ticket === "string") {
     const ticketData = verifyStreamTicket(req.query.ticket);
     if (ticketData) {
+      const liveUser = await getLiveBanState(ticketData.userId);
+      if (isUserBanned(liveUser)) {
+        return null;
+      }
       return {
         session: {
           id: `ticket-${ticketData.userId}`,
@@ -47,6 +87,9 @@ export async function getSession(req: Request) {
           id: ticketData.userId,
           role: ticketData.role,
           email: ticketData.email || "",
+          banned: liveUser?.banned ?? false,
+          banReason: liveUser?.banReason ?? null,
+          banExpires: liveUser?.banExpires ?? null,
         },
       } as any;
     }
@@ -74,7 +117,18 @@ export async function getSession(req: Request) {
     const session = await auth.api.getSession({
       headers: headers,
     });
-    if (session) return session;
+    if (session) {
+      const liveUser = session.user?.id
+        ? await getLiveBanState(session.user.id)
+        : null;
+      if (isUserBanned(liveUser ?? (session.user as any))) {
+        if (session.user?.id) {
+          await revokeSessionsForBlockedUser(session.user.id);
+        }
+        return null;
+      }
+      return session;
+    }
   } catch (error) {
     console.error("Error getting session from auth.api: ", error);
   }
@@ -95,6 +149,10 @@ export async function getSession(req: Request) {
         });
 
         if (user) {
+          if (isUserBanned(user)) {
+            await revokeSessionsForBlockedUser(user.id);
+            return null;
+          }
           return {
             session: foundSession,
             user: user,

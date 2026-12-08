@@ -1092,4 +1092,84 @@ describe("LoanService Unit Tests", () => {
       ).rejects.toThrowError(/sedang dalam proses peminjaman|dipinjam/i);
     });
   });
+
+  describe("Banned Borrower Protections", () => {
+    it("requestLoan menolak peminjaman jika akun pemustaka berstatus banned", async () => {
+      (db.query.members.findFirst as any).mockResolvedValueOnce({
+        id: "mem-banned",
+        userId: "user-banned",
+        cardStatus: "active",
+        user: { id: "user-banned", banned: true, banReason: "Akun diblokir admin" },
+      });
+
+      await expect(
+        loanService.requestLoan("mem-banned", "bib-1")
+      ).rejects.toThrowError(/diblokir/i);
+      expect(db.transaction).not.toHaveBeenCalled();
+    });
+
+    it("createDirectLoan menolak peminjaman langsung jika akun pemustaka berstatus banned", async () => {
+      (db.query.members.findFirst as any).mockResolvedValueOnce({
+        id: "mem-banned",
+        userId: "user-banned",
+        cardStatus: "active",
+        cardNumber: "UMCLIB-BAD",
+        user: { id: "user-banned", name: "Banned User", banned: true, banReason: "Telat berat" },
+      });
+
+      await expect(
+        loanService.createDirectLoan("staff-1", {
+          memberIdentifier: "UMCLIB-BAD",
+          itemIdentifier: "S-2026-00001-c1",
+        })
+      ).rejects.toThrowError(/diblokir/i);
+      expect(db.transaction).not.toHaveBeenCalled();
+    });
+
+    it("approveLoan menolak menyetujui pinjaman jika peminjam sudah di-ban sebelum persetujuan", async () => {
+      const tx = {
+        query: {
+          loans: {
+            findFirst: vi.fn().mockResolvedValueOnce({
+              id: "loan-pending-ban",
+              itemId: "item-1",
+              memberId: "mem-banned",
+              member: {
+                id: "mem-banned",
+                user: { id: "user-banned", name: "Banned User", banned: true, banReason: "Terblokir" },
+              },
+              item: { id: "item-1", status: "available", itemCode: "S-01", bibliographyId: "bib-1" },
+            }),
+          },
+        },
+        select: vi.fn(),
+        update: vi.fn(),
+      };
+      (db.transaction as any).mockImplementationOnce(async (cb: any) => cb(tx));
+
+      await expect(
+        loanService.approveLoan("loan-pending-ban", "admin-1")
+      ).rejects.toThrowError(/diblokir/i);
+    });
+
+    it("requestExtension menolak perpanjangan jika peminjam berstatus banned", async () => {
+      (db.query.loans.findFirst as any).mockResolvedValueOnce({
+        id: "loan-ext-ban",
+        memberId: "mem-banned",
+        status: "approved",
+        extensionStatus: "none",
+        extendCount: 0,
+        dueDate: addJakartaCalendarDays(getJakartaTodayStr(), 3),
+        member: {
+          id: "mem-banned",
+          user: { id: "user-banned", banned: true, banReason: "Diblokir" },
+        },
+        item: { bibliographyId: "bib-1" },
+      });
+
+      await expect(
+        loanService.requestExtension("loan-ext-ban", "mem-banned")
+      ).rejects.toThrowError(/diblokir/i);
+    });
+  });
 });

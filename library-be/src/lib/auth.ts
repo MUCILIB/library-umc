@@ -1,11 +1,14 @@
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { eq } from "drizzle-orm";
 import { db } from "../db";
 import * as schema from "../db/schema";
 import { AuthService } from "../modules/auth/service/auth.service";
 import { NotificationService } from "../modules/notification/service/notification.service";
 import { generateDefaultAvatar } from "../utils/avatar";
 import { getAllowedOrigins } from "../utils/origins";
+import { formatBannedUserMessage, isUserBanned } from "../utils/user-ban-policy";
 
 const authService = new AuthService();
 
@@ -39,6 +42,17 @@ export const auth = betterAuth({
         type: "string",
         required: false,
         defaultValue: "student",
+        input: false,
+      },
+      banned: {
+        type: "boolean",
+        required: false,
+        defaultValue: false,
+        input: false,
+      },
+      banReason: {
+        type: "string",
+        required: false,
         input: false,
       },
     },
@@ -101,6 +115,30 @@ export const auth = betterAuth({
               user.email,
             );
           }
+        },
+      },
+    },
+    session: {
+      create: {
+        before: async (session) => {
+          const user = await db.query.Users.findFirst({
+            where: eq(schema.Users.id, session.userId),
+            columns: {
+              id: true,
+              banned: true,
+              banReason: true,
+              banExpires: true,
+              deletedAt: true,
+            },
+          });
+
+          if (isUserBanned(user)) {
+            throw new APIError("FORBIDDEN", {
+              message: formatBannedUserMessage(user?.banReason),
+            });
+          }
+
+          return { data: session };
         },
       },
     },
