@@ -26,6 +26,7 @@ export const auth = betterAuth({
   }),
   emailAndPassword: {
     enabled: true,
+    revokeSessionsOnPasswordReset: true,
     sendResetPassword: async ({ user, url, token }) => {
       const notificationService = new NotificationService();
       await notificationService.sendResetPasswordEmail(

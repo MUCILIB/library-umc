@@ -24,6 +24,7 @@ async function getLiveBanState(userId: string) {
       where: eq(Users.id, userId),
       columns: {
         id: true,
+        role: true,
         banned: true,
         banReason: true,
         banExpires: true,
@@ -42,6 +43,12 @@ async function revokeSessionsForBlockedUser(userId: string) {
   } catch {
     // Non-blocking cleanup when DB mock omits delete
   }
+}
+
+function isStreamTicketRoute(req: Request): boolean {
+  if (req.method !== "GET") return false;
+  const reqPath = (req.originalUrl || req.url || req.path || "").split("?")[0];
+  return /\/(view-pdf|pdf|stream|download)$/.test(reqPath);
 }
 
 /**
@@ -68,12 +75,12 @@ export async function getSession(req: Request) {
     }
   }
 
-  // Ephemeral Stream Ticket support (SEC-01: prevent master session token exposure in URLs)
-  if (req.query && typeof req.query.ticket === "string") {
+  // Ephemeral Stream Ticket support (SEC-01: scoped to GET PDF/stream/download endpoints only)
+  if (req.query && typeof req.query.ticket === "string" && isStreamTicketRoute(req)) {
     const ticketData = verifyStreamTicket(req.query.ticket);
     if (ticketData) {
       const liveUser = await getLiveBanState(ticketData.userId);
-      if (isUserBanned(liveUser)) {
+      if (!liveUser || isUserBanned(liveUser)) {
         return null;
       }
       return {
@@ -85,11 +92,11 @@ export async function getSession(req: Request) {
         },
         user: {
           id: ticketData.userId,
-          role: ticketData.role,
+          role: liveUser.role || ticketData.role,
           email: ticketData.email || "",
-          banned: liveUser?.banned ?? false,
-          banReason: liveUser?.banReason ?? null,
-          banExpires: liveUser?.banExpires ?? null,
+          banned: liveUser.banned ?? false,
+          banReason: liveUser.banReason ?? null,
+          banExpires: liveUser.banExpires ?? null,
         },
       } as any;
     }

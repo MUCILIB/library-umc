@@ -1,33 +1,5 @@
 import { type Request, type Response } from "express";
 import { type ZodSchema, ZodError, type ZodIssue } from "zod";
-import { auth } from "../lib/auth";
-
-
-
-/**
- * Get authenticated user from request
- */
-export async function getAuthenticatedUser(req: Request) {
-  try {
-    const headers: Record<string, string> = {};
-    for (const [key, value] of Object.entries(req.headers)) {
-      if (value !== undefined) {
-        headers[key] = Array.isArray(value) ? value[0] : value;
-      }
-    }
-
-    const session = await auth.api.getSession({ headers });
-
-    if (!session?.user) {
-      return null;
-    }
-
-    return session.user;
-  } catch (error) {
-    console.error("Auth error:", error);
-    return null;
-  }
-}
 
 /**
  * Validate request body with Zod schema

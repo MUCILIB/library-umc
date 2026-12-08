@@ -1,4 +1,4 @@
-const DEFAULT_ALLOWED_ORIGINS = [
+const DEV_LOCALHOST_ORIGINS = [
   "http://localhost:5173",
   "http://localhost:4173",
   "http://127.0.0.1:5173",
@@ -7,6 +7,9 @@ const DEFAULT_ALLOWED_ORIGINS = [
   "http://127.0.0.1:3000",
   "http://localhost",
   "http://127.0.0.1",
+];
+
+const PROD_DEFAULT_ORIGINS = [
   "https://library-fe-one.vercel.app",
   "https://library.abyte.my.id",
   "https://www.library.abyte.my.id",
@@ -31,7 +34,12 @@ export function getAllowedOrigins(): string[] {
     .map(normalizeOrigin)
     .filter(Boolean);
 
-  return Array.from(new Set([...DEFAULT_ALLOWED_ORIGINS, ...envEntries]));
+  const baseOrigins =
+    process.env.NODE_ENV === "production"
+      ? PROD_DEFAULT_ORIGINS
+      : [...DEV_LOCALHOST_ORIGINS, ...PROD_DEFAULT_ORIGINS];
+
+  return Array.from(new Set([...baseOrigins, ...envEntries]));
 }
 
 /**

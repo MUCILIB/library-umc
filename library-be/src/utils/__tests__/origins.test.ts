@@ -32,9 +32,11 @@ describe("origins allowlist & CORS helper", () => {
     expect(isOriginAllowed("https://portal-b.example.com")).toBe(true);
   });
 
-  it("rejects unknown origins cleanly in production without throwing", () => {
+  it("rejects unknown and localhost origins cleanly in production", () => {
     process.env.NODE_ENV = "production";
     expect(isOriginAllowed("https://evil-site.example.com")).toBe(false);
+    expect(isOriginAllowed("http://localhost:5173")).toBe(false);
+    expect(isOriginAllowed("http://127.0.0.1:3000")).toBe(false);
     expect(isOriginAllowed(undefined)).toBe(true);
   });
 });

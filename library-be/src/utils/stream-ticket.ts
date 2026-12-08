@@ -1,8 +1,18 @@
 import crypto from "crypto";
 
-const TICKET_SECRET =
-  process.env.BETTER_AUTH_SECRET || "mucilib-stream-ticket-fallback-secret-2026";
+const DEV_FALLBACK_SECRET = "mucilib-stream-ticket-fallback-secret-2026";
 const TICKET_TTL_MS = 60 * 1000; // 60 seconds TTL
+
+function getTicketSecret(): string {
+  const envSecret = process.env.BETTER_AUTH_SECRET?.trim();
+  if (envSecret) {
+    return envSecret;
+  }
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("BETTER_AUTH_SECRET must be set in production for stream tickets");
+  }
+  return DEV_FALLBACK_SECRET;
+}
 
 export interface StreamTicketPayload {
   userId: string;
@@ -29,7 +39,7 @@ export function generateStreamTicket(user: {
 
   const data = Buffer.from(JSON.stringify(payload)).toString("base64url");
   const signature = crypto
-    .createHmac("sha256", TICKET_SECRET)
+    .createHmac("sha256", getTicketSecret())
     .update(data)
     .digest("base64url");
 
@@ -48,7 +58,7 @@ export function verifyStreamTicket(ticket: string): StreamTicketPayload | null {
 
     const [data, signature] = parts;
     const expectedSignature = crypto
-      .createHmac("sha256", TICKET_SECRET)
+      .createHmac("sha256", getTicketSecret())
       .update(data)
       .digest("base64url");
 

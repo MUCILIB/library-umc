@@ -90,4 +90,41 @@ describe('AuthService Unit Tests', () => {
       });
     });
   });
+
+  describe('verifyWithCampus', () => {
+    it('projects only safe localUser and member columns without sensitive fields', async () => {
+      vi.spyOn(authService, 'getCampusUser').mockResolvedValueOnce({ name: 'Budi', email: 'budi@umc.ac.id' });
+      (db.query.Users.findFirst as any).mockResolvedValueOnce({
+        id: 'u1',
+        name: 'Budi',
+        email: 'budi@umc.ac.id',
+        role: 'student',
+        banned: false,
+      });
+
+      const res = await authService.verifyWithCampus('budi@umc.ac.id');
+      expect(res.localUser).toBeDefined();
+      expect(db.query.Users.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          columns: {
+            id: true,
+            name: true,
+            email: true,
+            role: true,
+            banned: true,
+          },
+          with: {
+            member: {
+              columns: {
+                id: true,
+                memberType: true,
+                faculty: true,
+                studyProgram: true,
+              },
+            },
+          },
+        })
+      );
+    });
+  });
 });

@@ -96,7 +96,7 @@ export const UserService = {
       const rawPassword =
         password && password.trim().length >= 6
           ? password.trim()
-          : "Password123!";
+          : crypto.randomBytes(24).toString("base64url");
       const passwordHash = await hashPassword(rawPassword);
       const now = new Date();
 

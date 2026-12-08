@@ -69,6 +69,7 @@ app.use(
     "/api/auth/sign-up",
     "/api/auth/forget-password",
     "/api/auth/forgot-password",
+    "/api/auth/request-password-reset",
     "/api/auth/reset-password"
   ],
   authLimiter
@@ -129,6 +130,40 @@ app.post("/api/auth/sign-in/email", async (req, res, next) => {
 // agar semua /api/auth/* (sign-in/email, sign-up/email, dll) ditangani oleh
 // better-auth yang bisa meng-set cookie session ke browser
 app.all("/api/auth/*path", toNodeHandler(auth));
+
+// CSRF Origin Guard for cookie-authenticated Express mutations
+app.use((req, res, next) => {
+  const method = req.method.toUpperCase();
+  if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
+    return next();
+  }
+  const authHeader = req.headers.authorization;
+  if (typeof authHeader === "string" && authHeader.toLowerCase().startsWith("bearer ")) {
+    return next();
+  }
+  const cookieHeader = req.headers.cookie;
+  const hasSessionCookie =
+    typeof cookieHeader === "string" && cookieHeader.includes("better-auth.session_token=");
+  if (!hasSessionCookie) {
+    return next();
+  }
+  const origin = req.headers.origin;
+  if (typeof origin === "string" && !isOriginAllowed(origin)) {
+    return res.status(403).json({
+      success: false,
+      message: "Forbidden - Origin tidak diizinkan untuk permintaan cookie-authenticated",
+      data: null,
+    });
+  }
+  if (!origin && req.headers["sec-fetch-site"] === "cross-site") {
+    return res.status(403).json({
+      success: false,
+      message: "Forbidden - Permintaan cross-site ditolak",
+      data: null,
+    });
+  }
+  return next();
+});
 
 // Routes
 app.use("/api", routes);
