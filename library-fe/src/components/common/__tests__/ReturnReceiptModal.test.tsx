@@ -86,6 +86,14 @@ describe("ReturnReceiptModal & ReturnReceiptCard Component", () => {
       expect(data.notes).toBe("Kembali telat 1 hari, buku mulus.");
     });
 
+    it("resolves S3 evidence key signature URL cleanly alongside legacy data URI", () => {
+      const data = extractReceiptDataFromLoan({
+        ...mockLoan,
+        returnStaffSignature: "evidence/ttd_ba-ret-20261116-001_20261129-111500.png",
+      });
+      expect(data.signature).toContain("/api/loans/loan-uuid-12345678/return-signature");
+    });
+
     it("applies overrides properly", () => {
       const data = extractReceiptDataFromLoan(mockLoan, {
         staffName: "Staff Pengganti",

@@ -9,10 +9,14 @@ const queryMock = {
   where: vi.fn().mockResolvedValue([]),
 };
 
+const updateWhereMock = vi.fn().mockResolvedValue(undefined);
+const updateSetMock = vi.fn(() => ({ where: updateWhereMock }));
+
 vi.mock("../../../db", () => ({
   db: {
     select: vi.fn(() => queryMock),
     selectDistinct: vi.fn(() => queryMock),
+    update: vi.fn(() => ({ set: updateSetMock })),
     query: {
       bibliographies: { findMany: vi.fn() },
       items: { findMany: vi.fn() },
@@ -57,6 +61,9 @@ describe("Export Service", () => {
     queryMock.from.mockReturnThis();
     queryMock.innerJoin.mockReturnThis();
     queryMock.where.mockResolvedValue([]);
+    updateWhereMock.mockResolvedValue(undefined);
+    updateSetMock.mockReturnValue({ where: updateWhereMock });
+    (db.update as ReturnType<typeof vi.fn>).mockReturnValue({ set: updateSetMock });
     exportService = new ExportService();
   });
 
@@ -388,6 +395,61 @@ describe("Export Service", () => {
       const lines = csv.replace("\uFEFF", "").trim().split("\n");
       expect(lines[0]).toContain("title,gmd_name,edition,isbn");
       expect(lines[1]).toContain("Pemrograman Web Modern,Text,1,978-1234567890");
+    });
+  });
+
+  describe("Export Tracking & exportStatus Filter (Ticket 3)", () => {
+    it("should filter unexported bibliographies and update lastExportedAt + exportCount after export", async () => {
+      queryMock.where.mockResolvedValueOnce([{ id: "bib-unexported-1" }]);
+      (db.query.bibliographies.findMany as ReturnType<typeof vi.fn>).mockResolvedValueOnce([
+        {
+          id: "bib-unexported-1",
+          title: "Buku Belum Export",
+          bibliographyAuthors: [],
+          bibliographySubjects: [],
+          bibliographyFaculties: [],
+          bibliographyStudyPrograms: [],
+          items: [],
+        },
+      ]);
+
+      const csv = await exportService.exportBibliographies({ exportStatus: "unexported" });
+      expect(csv).toContain("Buku Belum Export");
+      expect(db.select).toHaveBeenCalled();
+      expect(db.update).toHaveBeenCalledTimes(1);
+      expect(updateSetMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          lastExportedAt: expect.any(Date),
+        })
+      );
+      expect(updateWhereMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("should filter exported items and update item tracking after export", async () => {
+      (db.query.items.findMany as ReturnType<typeof vi.fn>).mockResolvedValueOnce([
+        {
+          id: "item-1",
+          itemCode: "UMC-001",
+          status: "available",
+          bibliography: { title: "Buku A" },
+        },
+      ]);
+
+      const csv = await exportService.exportItems({ exportStatus: "exported" });
+      expect(csv).toContain("UMC-001");
+      expect(db.update).toHaveBeenCalledTimes(1);
+      expect(updateSetMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          lastExportedAt: expect.any(Date),
+        })
+      );
+    });
+
+    it("should not call db.update when exported result is empty", async () => {
+      queryMock.where.mockResolvedValueOnce([]);
+      const csv = await exportService.exportBibliographies({ exportStatus: "unexported" });
+      expect(csv.replace("\uFEFF", "").trim().split("\n")).toHaveLength(1);
+      expect(db.update).not.toHaveBeenCalled();
     });
   });
 });

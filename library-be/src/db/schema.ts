@@ -9,11 +9,12 @@ import {
   date,
   numeric,
   index,
+  uniqueIndex,
   uuid,
   jsonb,
   unique
 } from "drizzle-orm/pg-core";
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 
 // ==========================================
 // 1. ENUMS
@@ -272,7 +273,9 @@ export const members = pgTable("members", {
   memberType: memberType("member_type").notNull(),
   nimNidn: varchar("nim_nidn", { length: 255 }),
   faculty: varchar("faculty", { length: 255 }),
+  studyProgram: varchar("study_program", { length: 255 }),
   originRegion: varchar("origin_region", { length: 255 }),
+  address: text("address"),
   institution: varchar("institution", { length: 255 }),
   phone: varchar("phone", { length: 100 }),
   cardStatus: memberCardStatusEnum("card_status").notNull().default("not_requested"),
@@ -321,6 +324,8 @@ export const bibliographies = pgTable("bibliographies", {
   description: text("description"),
   type: collectionTypeEnum("type"),
   stock: integer("stock").notNull().default(0),
+  lastExportedAt: timestamp("last_exported_at"),
+  exportCount: integer("export_count").notNull().default(0),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
   deletedAt: timestamp("deleted_at"),
@@ -420,6 +425,8 @@ export const items = pgTable("items", {
   qrVersion: integer("qr_version").notNull().default(1),
   qrGeneratedAt: timestamp("qr_generated_at"),
   qrRevokedAt: timestamp("qr_revoked_at"),
+  lastExportedAt: timestamp("last_exported_at"),
+  exportCount: integer("export_count").notNull().default(0),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
   deletedAt: timestamp("deleted_at")
@@ -466,7 +473,10 @@ export const loans = pgTable("loans", {
   memberIdx: index("loan_member_idx").on(table.memberId),
   itemIdx: index("loan_item_idx").on(table.itemId),
   activeLoanIdx: index("loan_active_idx").on(table.itemId, table.status),
-  tokenIdx: index("loan_verification_token_idx").on(table.verificationToken)
+  tokenIdx: index("loan_verification_token_idx").on(table.verificationToken),
+  singleActiveItemLoanIdx: uniqueIndex("loan_single_active_item_idx")
+    .on(table.itemId)
+    .where(sql`${table.status} IN ('pending', 'approved', 'extended') AND ${table.deletedAt} IS NULL`)
 }));
 
 export const reservations = pgTable("reservations", {

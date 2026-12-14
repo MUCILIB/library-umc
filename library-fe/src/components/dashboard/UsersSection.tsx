@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router";
 import { Shield, Users as UsersIcon } from "lucide-react";
 import { authClient } from "@/utils/auth-client";
 import { useRolePermissions } from "@/hooks/useRolePermissions";
@@ -41,6 +42,7 @@ const INITIAL_CREATE_FORM: CreateUserFormData = {
 };
 
 export default function UsersSection() {
+  const navigate = useNavigate();
   const { data: session } = authClient.useSession();
   const { success, error: showErrorToast, warning } = useToast();
   const { canAdd, canEdit, canDelete } = useRolePermissions();
@@ -411,6 +413,7 @@ export default function UsersSection() {
             onIssueCard={handleIssueCard}
             onToggleBan={handleToggleBan}
             onDeleteUser={(user) => setDeleteConfirmUser(user)}
+            onViewDetail={(user) => navigate(`/dashboard/users/${user.id}`)}
             onEditCardExpiry={(user) => {
               if (!canEditMemberCardExpiry(user)) {
                 showErrorToast(

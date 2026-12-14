@@ -1,6 +1,7 @@
 import { type Request, type Response, type NextFunction } from "express";
 import { importService } from "../service/import.service";
 import { sendSuccess, sendError } from "../../../utils/api-utils";
+import { buildImportErrorFilename } from "../../../utils/filename";
 
 const isUuid = (val: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val);
 
@@ -83,7 +84,10 @@ export class ImportController {
     try {
       const batchId = req.params.batchId as string;
       if (!isUuid(batchId)) return sendError(res, "Batch not found", 404);
-      const errors = await importService.getErrors(batchId);
+      const [batch, errors] = await Promise.all([
+        importService.getBatch(batchId),
+        importService.getErrors(batchId),
+      ]);
       const header = "row_number,errors,raw_data";
       const csvRows = errors.map((r: any) => {
         const errs = Array.isArray(r.errors) ? r.errors.join("; ") : String(r.errors);
@@ -91,8 +95,10 @@ export class ImportController {
         return `${r.rowNumber},"${errs.replace(/"/g, '""')}","${rawJson}"`;
       });
       const csv = [header, ...csvRows].join("\n");
+      const filename = buildImportErrorFilename(batch?.filename || batchId);
       res.setHeader("Content-Type", "text/csv; charset=utf-8");
-      res.setHeader("Content-Disposition", `attachment; filename="errors-${batchId}.csv"`);
+      res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
       res.send("\uFEFF" + csv);
     } catch (error) { next(error); }
   }

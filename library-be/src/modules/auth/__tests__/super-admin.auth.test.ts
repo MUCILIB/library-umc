@@ -62,6 +62,10 @@ describe("Super Admin & Unauthenticated Auth Flow", () => {
         res.status(200).json({ success: true, message: "Member synced", data: null });
       }
     );
+
+    app.post("/api/member-loan-probe", isAuthenticated, (req, res) => {
+      res.status(200).json({ success: true, message: "OK", data: null });
+    });
   });
 
   describe("Ticket 01: Unauthenticated Guard (No Auth)", () => {
@@ -161,6 +165,71 @@ describe("Super Admin & Unauthenticated Auth Flow", () => {
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
+    });
+  });
+
+  describe("Banned User Auth & Middleware Guard", () => {
+    it("harus menolak 403 pada endpoint isAuthenticated jika user berstatus banned", async () => {
+      vi.spyOn(authUtils, "getSession").mockResolvedValue({
+        session: { id: "s-ban", userId: "user-banned" },
+        user: {
+          id: "user-banned",
+          email: "banned@umc.ac.id",
+          role: "student",
+          banned: true,
+          banReason: "Pelanggaran aturan",
+        },
+      } as any);
+
+      const res = await request(app)
+        .post("/api/member-loan-probe")
+        .set("Authorization", "Bearer stale-banned-token");
+
+      expect(res.status).toBe(403);
+      expect(res.body.success).toBe(false);
+      expect(res.body.message).toMatch(/diblokir/i);
+    });
+
+    it("harus menolak 403 pada requireRole meskipun role adalah super_admin jika user banned", async () => {
+      vi.spyOn(authUtils, "getSession").mockResolvedValue({
+        session: { id: "s-ban-admin", userId: "admin-banned" },
+        user: {
+          id: "admin-banned",
+          email: "admin-ban@umc.ac.id",
+          role: "super_admin",
+          banned: true,
+        },
+      } as any);
+
+      const res = await request(app)
+        .get("/api/users/all")
+        .set("Authorization", "Bearer stale-banned-token");
+
+      expect(res.status).toBe(403);
+      expect(res.body.success).toBe(false);
+    });
+
+    it("helper isUserBanned mendeteksi banned permanen, banExpires aktif, dan deletedAt", () => {
+      expect(authUtils.isUserBanned({ banned: true, banExpires: null })).toBe(true);
+      expect(
+        authUtils.isUserBanned({
+          banned: true,
+          banExpires: new Date(Date.now() + 60_000),
+        })
+      ).toBe(true);
+      expect(
+        authUtils.isUserBanned({
+          banned: true,
+          banExpires: new Date(Date.now() - 60_000),
+        })
+      ).toBe(false);
+      expect(
+        authUtils.isUserBanned({
+          banned: false,
+          deletedAt: new Date(),
+        })
+      ).toBe(true);
+      expect(authUtils.isUserBanned({ banned: false, deletedAt: null })).toBe(false);
     });
   });
 });

@@ -11,6 +11,7 @@ import {
 import { EmptyState } from "@/components/ui/empty-state";
 import type { Item } from "@/api/client";
 import { TablePagination } from "@/components/common/TablePagination";
+import { ExportStatusBadge } from "@/components/common/ExportStatusBadge";
 import {
   Select,
   SelectContent,
@@ -119,7 +120,13 @@ export function ItemTable({
                 className="border-b border-border hover:bg-surface-hover/50"
               >
                 <td className="px-4 py-3 font-medium text-foreground">
-                  {item.itemCode}
+                  <div className="space-y-1">
+                    <div>{item.itemCode}</div>
+                    <ExportStatusBadge
+                      lastExportedAt={item.lastExportedAt}
+                      exportCount={item.exportCount}
+                    />
+                  </div>
                 </td>
                 <td className="px-4 py-3 text-muted-foreground">
                   {item.bibliography?.title || "-"}

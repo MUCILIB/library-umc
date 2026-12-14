@@ -13,9 +13,9 @@ export class StorageService {
   private bucket: string = "";
   private basePrefix: string = "library/proposals";
 
-  constructor(subfolder: string = "proposals") {
+  constructor(subfolder: string = "proposals", customPrefix?: string) {
     this.uploadDir = path.join(process.cwd(), "storage", subfolder);
-    this.basePrefix = `library/${subfolder}`;
+    this.basePrefix = customPrefix ?? `library/${subfolder}`;
     if (!fs.existsSync(this.uploadDir)) {
       fs.mkdirSync(this.uploadDir, { recursive: true });
     }
@@ -71,7 +71,11 @@ export class StorageService {
   }
 
   public isS3Key(target: string): boolean {
-    return target.startsWith("library/") || target.startsWith("s3://");
+    return (
+      target.startsWith("library/") ||
+      target.startsWith("evidence/") ||
+      target.startsWith("s3://")
+    );
   }
 
   /**
@@ -173,5 +177,6 @@ export class StorageService {
 export const storageService = new StorageService();
 export const coverStorageService = new StorageService("covers");
 export const cmsStorageService = new StorageService("cms");
+export const evidenceStorageService = new StorageService("evidence", "evidence");
 export const avatarStorageService = new StorageService("avatars");
 export const newsStorageService = new StorageService("news");

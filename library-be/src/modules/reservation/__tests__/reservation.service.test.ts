@@ -8,6 +8,7 @@ vi.mock("../../../db", () => ({
       bibliographies: { findFirst: vi.fn() },
       items: { findFirst: vi.fn(), findMany: vi.fn() },
       loans: { findMany: vi.fn() },
+      members: { findFirst: vi.fn() },
       reservations: { findFirst: vi.fn(), findMany: vi.fn() },
     },
     select: vi.fn(),
@@ -22,6 +23,7 @@ vi.mock("../../../db/schema", () => ({
   items: Symbol("items"),
   bibliographies: Symbol("bibliographies"),
   loans: Symbol("loans"),
+  members: Symbol("members"),
 }));
 
 const { sendReservationFulfilledMock } = vi.hoisted(() => ({
@@ -172,6 +174,94 @@ describe("ReservationService Unit Tests", () => {
 
       expect(db.query.items.findMany).not.toHaveBeenCalled();
       expect(db.transaction).not.toHaveBeenCalled();
+    });
+
+    it("melewati & membatalkan antrean user banned lalu memenuhi reservasi user aktif berikutnya", async () => {
+      (db.query.bibliographies.findFirst as any).mockResolvedValueOnce({
+        id: "bib-1",
+        title: "Clean Architecture",
+        collectionType: { code: "S", canBeBorrowed: true },
+      });
+      (db.query.items.findMany as any).mockResolvedValueOnce([
+        { id: "item-avail-1", status: "available" },
+      ]);
+      (db.query.loans.findMany as any)
+        .mockResolvedValueOnce([]) // busyLoans check
+        .mockResolvedValueOnce([]); // mem-active open loans count
+
+      (db.query.reservations.findMany as any).mockResolvedValueOnce([
+        {
+          id: "res-banned",
+          memberId: "mem-banned",
+          bibliographyId: "bib-1",
+          status: "waiting",
+          member: {
+            id: "mem-banned",
+            user: { id: "u-banned", name: "Banned User", email: "ban@umc.ac.id", banned: true },
+          },
+          bibliography: { id: "bib-1", title: "Clean Architecture" },
+        },
+        {
+          id: "res-active",
+          memberId: "mem-active",
+          bibliographyId: "bib-1",
+          status: "waiting",
+          member: {
+            id: "mem-active",
+            user: { id: "u-active", name: "Siti", email: "siti@umc.ac.id", banned: false },
+          },
+          bibliography: { id: "bib-1", title: "Clean Architecture" },
+        },
+      ]);
+
+      (db.update as any).mockReturnValueOnce({
+        set: vi.fn().mockReturnValue({
+          where: vi.fn().mockResolvedValue([]),
+        }),
+      });
+
+      let insertedLoan: any;
+      (db.transaction as any).mockImplementationOnce(async (cb: any) => {
+        const tx = {
+          update: vi.fn().mockReturnValue({
+            set: vi.fn().mockReturnValue({
+              where: vi.fn().mockReturnValue({
+                returning: vi.fn().mockResolvedValue([{ id: "res-active", status: "fulfilled" }]),
+              }),
+            }),
+          }),
+          insert: vi.fn().mockReturnValue({
+            values: vi.fn((val: any) => {
+              insertedLoan = val;
+              return Promise.resolve([{ id: "loan-new-2", ...val }]);
+            }),
+          }),
+        };
+        return cb(tx);
+      });
+
+      await reservationService.fulfillNextReservation("bib-1");
+
+      expect(insertedLoan?.memberId).toBe("mem-active");
+      expect(sendReservationFulfilledMock).toHaveBeenCalledWith(
+        "siti@umc.ac.id",
+        "Siti",
+        "Clean Architecture"
+      );
+    });
+  });
+
+  describe("createReservation - Banned Guard", () => {
+    it("menolak createReservation jika user member berstatus banned", async () => {
+      (db.query.members.findFirst as any).mockResolvedValueOnce({
+        id: "mem-banned",
+        userId: "user-banned",
+        user: { id: "user-banned", banned: true, banReason: "Terblokir" },
+      });
+
+      await expect(
+        reservationService.createReservation("mem-banned", "bib-1")
+      ).rejects.toThrowError(/diblokir/i);
     });
   });
 });

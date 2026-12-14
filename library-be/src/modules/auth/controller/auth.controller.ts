@@ -320,4 +320,75 @@ export class AuthController {
       next(error);
     }
   }
+
+  async getUserDetail(req: Request, res: Response, next: NextFunction) {
+    try {
+      const userId = String(req.params.id || "");
+      if (!userId) {
+        return sendError(res, "ID pengguna wajib diisi", 400);
+      }
+
+      const result = await UserService.getUserDetailById(userId);
+      if (!result.success) {
+        return sendError(res, result.message ?? "Pengguna tidak ditemukan", 404);
+      }
+
+      sendSuccess(res, result.message, result.data);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateUserDetail(req: Request, res: Response, next: NextFunction) {
+    try {
+      const userId = String(req.params.id || "");
+      const actorUserId = String(req.user?.id || "");
+      if (!userId) {
+        return sendError(res, "ID pengguna wajib diisi", 400);
+      }
+
+      const {
+        name,
+        nimNidn,
+        faculty,
+        studyProgram,
+        originRegion,
+        address,
+        institution,
+        phone,
+      } = req.body || {};
+
+      const result = await UserService.updateUserDetail(userId, {
+        name,
+        nimNidn,
+        faculty,
+        studyProgram,
+        originRegion,
+        address,
+        institution,
+        phone,
+      });
+
+      if (!result.success) {
+        return sendError(
+          res,
+          result.message ?? "Gagal memperbarui detail pengguna",
+          400
+        );
+      }
+
+      await auditService.createLog({
+        userId: actorUserId,
+        action: "update",
+        entity: "Users",
+        entityId: userId,
+        ipAddress: req.ip,
+        detail: `update_user_detail; target_user_id=${userId}`,
+      });
+
+      sendSuccess(res, "Detail pengguna berhasil diperbarui", result.data);
+    } catch (error) {
+      next(error);
+    }
+  }
 }

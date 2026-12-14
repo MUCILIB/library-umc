@@ -1,6 +1,22 @@
 import { type Request, type Response, type NextFunction } from "express";
-import { getSession } from "../utils/auth-utils";
+import {
+  formatBannedUserMessage,
+  getSession,
+  isUserBanned,
+} from "../utils/auth-utils";
 import { roleService } from "../modules/role/service/role.service";
+
+function rejectIfUserBanned(session: any, res: Response): boolean {
+  if (!isUserBanned(session?.user)) {
+    return false;
+  }
+  res.status(403).json({
+    success: false,
+    message: formatBannedUserMessage(session?.user?.banReason),
+    data: null,
+  });
+  return true;
+}
 
 /**
  * Middleware untuk memastikan user sudah login
@@ -19,6 +35,10 @@ export const isAuthenticated = async (
         message: "Unauthorized - Silakan login terlebih dahulu",
         data: null,
       });
+      return;
+    }
+
+    if (rejectIfUserBanned(session, res)) {
       return;
     }
 
@@ -54,6 +74,10 @@ export const requireRole = (allowedRoles: string[]) => {
           message: "Unauthorized",
           data: null,
         });
+        return;
+      }
+
+      if (rejectIfUserBanned(session, res)) {
         return;
       }
 
@@ -104,6 +128,10 @@ export const requirePermission = (
           message: "Unauthorized",
           data: null,
         });
+        return;
+      }
+
+      if (rejectIfUserBanned(session, res)) {
         return;
       }
 

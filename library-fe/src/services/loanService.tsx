@@ -270,8 +270,12 @@ class LoanService {
       throw new Error(errJson?.message || "Gagal mengunduh tanda terima pengembalian PDF");
     }
     const disposition = response.headers?.get?.("Content-Disposition") || "";
-    const match = disposition.match(/filename="?([^";\n]+)"?/i);
-    const filename = match?.[1]?.trim() || `berita-acara-pengembalian_${loanId.slice(0, 8)}.pdf`;
+    const utf8Match = disposition.match(/filename\*=UTF-8''([^;\s]+)/i);
+    const plainMatch = disposition.match(/filename="?([^";\n]+)"?/i);
+    const filename =
+      (utf8Match?.[1] ? decodeURIComponent(utf8Match[1].replace(/["']/g, "")) : null) ||
+      plainMatch?.[1]?.trim() ||
+      `resi_pengembalian_ba-ret-${loanId.slice(0, 8).toLowerCase()}_anggota.pdf`;
 
     const blob = await response.blob();
     const url = window.URL.createObjectURL(blob);

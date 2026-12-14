@@ -20,6 +20,16 @@ describe("Member Validation Schema", () => {
     expect(result.success).toBe(false);
   });
 
+  it("menolak nimNidn yang mengandung huruf, titik, strip, atau garis miring (harus angka saja)", () => {
+    for (const invalidNim of ["2201ABCD", "2201.0001", "2201-0001", "2201/0001"]) {
+      const result = updateProfileSchema.safeParse({ nimNidn: invalidNim });
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error.issues[0]?.message).toBe("NIM/NIDN hanya boleh berisi angka");
+      }
+    }
+  });
+
   it("menolak karakter terlarang / script tag pada institusi, asal daerah, dan fakultas", () => {
     const xssScript = "<script>alert(1);</script>";
     const res1 = updateProfileSchema.safeParse({ institution: xssScript });

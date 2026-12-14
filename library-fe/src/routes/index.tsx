@@ -11,6 +11,7 @@ import ResetPasswordPage from "../pages/ResetPasswordPage";
 import HandleLogout from "../pages/Handlelogout";
 import SuperAdminDashboard from "../pages/dashboard/SuperAdminDashboard";
 import ReturnConfirmationPage from "../pages/dashboard/ReturnConfirmationPage";
+import UserDetailPage from "../pages/dashboard/UserDetailPage";
 import Profile from "../pages/Profile";
 import RepositoryDetailPage from "../pages/RepositoryDetailPage";
 import RepositoriPage from "../pages/RepositoriPage";
@@ -99,6 +100,14 @@ const AppRoutes = () => {
           element={
             <ProtectedRoute requiredRole={["super_admin", "staff"]}>
               <SuperAdminDashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/dashboard/users/:userId"
+          element={
+            <ProtectedRoute requiredRole={["super_admin", "staff"]}>
+              <UserDetailPage />
             </ProtectedRoute>
           }
         />

@@ -278,7 +278,23 @@ export class AuthService {
 
     const localUser = await db.query.Users.findFirst({
       where: eq(UserTable.email, email),
-      with: { member: true },
+      columns: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        banned: true,
+      },
+      with: {
+        member: {
+          columns: {
+            id: true,
+            memberType: true,
+            faculty: true,
+            studyProgram: true,
+          },
+        },
+      },
     });
 
     return { campusData: campusUser, localUser };

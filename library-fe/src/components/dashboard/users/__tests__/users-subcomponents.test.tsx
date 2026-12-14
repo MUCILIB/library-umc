@@ -326,6 +326,43 @@ describe("Users Modular Subcomponents", () => {
       await user.click(screen.getByRole("button", { name: /Menu aksi user/i }));
       expect(screen.getByText("Ubah Masa Aktif Kartu")).toBeInTheDocument();
     });
+
+    it("memanggil onViewDetail saat tombol Lihat detail diklik", async () => {
+      const onViewDetail = vi.fn();
+      render(
+        <UserTable
+          users={[mockUser]}
+          loading={false}
+          error={null}
+          visibleColumns={new Set(["user", "kartu", "aksi"])}
+          currentUserId="admin-1"
+          availableRoles={mockAvailableRoles}
+          savingId={null}
+          recordSavingId={null}
+          syncSavingId={null}
+          issueSavingId={null}
+          banSavingId={null}
+          deletingId={null}
+          canEditUsers={true}
+          canDeleteUsers={false}
+          currentPage={1}
+          totalPages={1}
+          totalItems={1}
+          itemsPerPage={10}
+          onPageChange={vi.fn()}
+          onRoleChange={vi.fn()}
+          onRecordVisit={vi.fn()}
+          onSyncMember={vi.fn()}
+          onIssueCard={vi.fn()}
+          onToggleBan={vi.fn()}
+          onDeleteUser={vi.fn()}
+          onViewDetail={onViewDetail}
+        />
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: /Lihat detail Ahmad Fauzi/i }));
+      expect(onViewDetail).toHaveBeenCalledWith(mockUser);
+    });
   });
 
   describe("IssueCardModal", () => {

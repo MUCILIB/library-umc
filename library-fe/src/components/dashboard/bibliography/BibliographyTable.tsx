@@ -17,6 +17,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { TablePagination } from "@/components/common/TablePagination";
+import { ExportStatusBadge } from "@/components/common/ExportStatusBadge";
 import { cleanIsbn } from "@/utils/format";
 import type { Bibliography, BibliographyListResponse } from "@/api/client";
 
@@ -137,6 +138,10 @@ export function BibliographyTable({
                         {bib.gmd.name}
                       </span>
                     )}
+                    <ExportStatusBadge
+                      lastExportedAt={bib.lastExportedAt}
+                      exportCount={bib.exportCount}
+                    />
                   </div>
                 </div>
               </TableCell>

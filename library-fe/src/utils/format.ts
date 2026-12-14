@@ -26,6 +26,20 @@ export const formatDateID = (dateStr: string): string => {
   });
 };
 
+export const formatDateTimeID = (dateStr?: string | null): string => {
+  if (!dateStr) return "";
+  const parsed = new Date(dateStr);
+  if (Number.isNaN(parsed.getTime())) return "";
+  return parsed.toLocaleString("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Asia/Jakarta",
+  });
+};
+
 export const cleanIsbn = (isbn?: string | null): string => {
   if (!isbn) return "";
   return isbn.replace(/^ISBN[:\s]*/i, "").trim();

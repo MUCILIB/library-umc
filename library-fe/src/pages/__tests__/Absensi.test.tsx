@@ -8,6 +8,7 @@ vi.mock("@/api/client", () => ({
     list: vi.fn(),
   },
   guestApi: {
+    lookup: vi.fn(),
     scan: vi.fn(),
     createNonMember: vi.fn(),
   },
@@ -235,5 +236,84 @@ describe("Absensi - Form Lama + Fitur Scan Kartu Cepat", () => {
 
     expect(await screen.findByText("Pengunjung Luar")).toBeInTheDocument();
     expect(screen.getByText("Non-Member")).toBeInTheDocument();
+  });
+
+  it("otomatis mendeteksi Nama dan Prodi secara real-time saat NIM/No. Kartu dimasukkan (auto-detect)", async () => {
+    vi.mocked(guestApi.lookup).mockResolvedValue({
+      success: true,
+      message: "OK",
+      data: {
+        memberId: "mem-auto-1",
+        name: "Raka Pratama",
+        nim: "230511055",
+        cardNumber: "UMCLIB-2026-0055",
+        prodi: "Teknik Informatika",
+        faculty: "Fakultas Teknik",
+        cardStatus: "active",
+      },
+    });
+
+    render(<Absensi />);
+    await screen.findByRole("option", { name: "Teknik Informatika" });
+
+    const nimInput = screen.getByPlaceholderText(/Scan kartu anggota \/ ketik NIM/i);
+    fireEvent.change(nimInput, { target: { value: "230511055" } });
+
+    await waitFor(() => {
+      expect(guestApi.lookup).toHaveBeenCalledWith("230511055");
+    });
+
+    expect(await screen.findByTestId("detected-member-banner")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/Ahmad Rizky Pratama/i)).toHaveValue("Raka Pratama");
+    expect(screen.getByRole("combobox")).toHaveValue("Teknik Informatika");
+    expect(guestApi.scan).not.toHaveBeenCalled();
+  });
+
+  it("mode simulasi 'Kartu Menempel di Scanner' mendeteksi NIM, Nama, Prodi lalu mencatat kehadiran", async () => {
+    vi.mocked(guestApi.lookup).mockResolvedValue({
+      success: true,
+      message: "OK",
+      data: {
+        memberId: "mem-sim-1",
+        name: "Lestari Wulandari",
+        nim: "230511001",
+        cardNumber: "UMCLIB-2026-0001",
+        prodi: "Sistem Informasi",
+        faculty: "Fakultas Teknik",
+        cardStatus: "active",
+      },
+    });
+    vi.mocked(guestApi.scan).mockResolvedValue({
+      success: true,
+      message: "OK",
+      data: {
+        id: "log-sim-1",
+        memberId: "mem-sim-1",
+        name: "Lestari Wulandari",
+        prodi: "Sistem Informasi",
+        faculty: "Fakultas Teknik",
+        timestamp: new Date().toISOString(),
+        cardNumber: "UMCLIB-2026-0001",
+        nim: "230511001",
+        alreadyCheckedIn: false,
+      },
+    });
+
+    render(<Absensi />);
+    await screen.findByRole("option", { name: "Sistem Informasi" });
+
+    fireEvent.click(screen.getByTestId("toggle-scanner-sim"));
+    expect(screen.getByTestId("barcode-simulator-panel")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Tempelkan Kartu ke Scanner/i }));
+
+    await waitFor(() => {
+      expect(guestApi.lookup).toHaveBeenCalledWith("230511001");
+      expect(guestApi.scan).toHaveBeenCalledWith("230511001");
+    });
+
+    expect(await screen.findByText("Lestari Wulandari")).toBeInTheDocument();
+    expect(screen.getByText(/NIM: 230511001/i)).toBeInTheDocument();
+    expect(screen.getAllByText("Sistem Informasi").length).toBeGreaterThanOrEqual(2);
   });
 });

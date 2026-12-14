@@ -9,6 +9,7 @@ import {
   RefreshCw,
   Users2,
   Calendar,
+  Eye,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -68,6 +69,7 @@ export interface UserTableProps {
   onToggleBan: (user: DashboardUser) => void;
   onDeleteUser: (user: DashboardUser) => void;
   onEditCardExpiry?: (user: DashboardUser) => void;
+  onViewDetail?: (user: DashboardUser) => void;
 }
 
 export function getFallbackInitials(name?: string | null): string {
@@ -166,6 +168,7 @@ export function UserTable({
   onToggleBan,
   onDeleteUser,
   onEditCardExpiry,
+  onViewDetail,
 }: UserTableProps) {
   if (loading) {
     return (
@@ -387,6 +390,19 @@ export function UserTable({
                         </SelectContent>
                       </Select>
 
+                      {/* Quick Detail Page Button */}
+                      {onViewDetail && (
+                        <button
+                          type="button"
+                          onClick={() => onViewDetail(user)}
+                          className="size-8 inline-flex items-center justify-center rounded-lg border border-border bg-background hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                          title="Lihat Detail User"
+                          aria-label={`Lihat detail ${user.name || user.email}`}
+                        >
+                          <Eye size={15} />
+                        </button>
+                      )}
+
                       {/* Dropdown Menu for Secondary & Administrative Actions */}
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -400,6 +416,18 @@ export function UserTable({
                           </button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-52">
+                          {onViewDetail && (
+                            <>
+                              <DropdownMenuItem
+                                onClick={() => onViewDetail(user)}
+                                className="cursor-pointer text-xs flex items-center gap-2 font-medium"
+                              >
+                                <Eye size={14} className="text-primary" />
+                                <span>Lihat Detail Lengkap</span>
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                            </>
+                          )}
                           <DropdownMenuLabel className="text-[11px] font-semibold text-muted-foreground tracking-wider uppercase">
                             Operasional
                           </DropdownMenuLabel>

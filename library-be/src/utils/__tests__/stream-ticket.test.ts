@@ -45,4 +45,20 @@ describe("Stream Ticket Utility (SEC-01 Hardening)", () => {
     expect(verifyStreamTicket("random-string-without-dot")).toBeNull();
     expect(verifyStreamTicket("a.b.c")).toBeNull();
   });
+
+  it("throws in production if BETTER_AUTH_SECRET is missing", () => {
+    const prevEnv = process.env.NODE_ENV;
+    const prevSecret = process.env.BETTER_AUTH_SECRET;
+    try {
+      process.env.NODE_ENV = "production";
+      delete process.env.BETTER_AUTH_SECRET;
+      expect(() => generateStreamTicket({ id: "u1", role: "student" })).toThrow(
+        "BETTER_AUTH_SECRET must be set in production"
+      );
+    } finally {
+      process.env.NODE_ENV = prevEnv;
+      if (prevSecret === undefined) delete process.env.BETTER_AUTH_SECRET;
+      else process.env.BETTER_AUTH_SECRET = prevSecret;
+    }
+  });
 });

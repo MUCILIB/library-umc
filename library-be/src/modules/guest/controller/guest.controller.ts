@@ -130,6 +130,46 @@ export class GuestController {
   }
 
   /**
+   * GET /guests/lookup?identifier=... - Read-only lookup profil aman untuk auto-detect scanner
+   */
+  async lookupMember(req: Request, res: Response) {
+    try {
+      const identifier = typeof req.query.identifier === "string"
+        ? req.query.identifier.trim()
+        : "";
+
+      if (!identifier) {
+        res.status(400).json({
+          success: false,
+          message: "Parameter query identifier wajib diisi",
+          data: null
+        });
+        return;
+      }
+
+      const result = await guestService.lookupMember(identifier);
+
+      if (!result.success) {
+        if (result.code === "not_found") {
+          res.status(404).json(result);
+          return;
+        }
+        res.status(400).json(result);
+        return;
+      }
+
+      res.status(200).json(result);
+    } catch (error) {
+      console.error("[GuestController] Error looking up member:", error);
+      res.status(500).json({
+        success: false,
+        message: "Internal Server Error",
+        data: null
+      });
+    }
+  }
+
+  /**
    * POST /guests/scan - Scan Presensi Member (KTM / Barcode / QR / NIM)
    */
   async scanMember(req: Request, res: Response) {

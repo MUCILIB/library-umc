@@ -15,6 +15,7 @@ import { initCronJobs } from "./cron/fineScheduler";
 import { initBookingCancelScheduler } from "./cron/bookingCancelScheduler";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { db } from "./db";
+import { isOriginAllowed } from "./utils/origins";
 
 dotenv.config();
 
@@ -37,34 +38,14 @@ app.set("trust proxy", 1);
 // ponytail: HTTPS redirect handled at reverse proxy boundary (Caddy/Traefik)
 // Skip app-level redirect to prevent reverse proxy loops with TLS termination
 
-const allowedOrigins = [
-  process.env.FRONTEND_URL || "http://localhost:5173",
-  "http://localhost:4173",
-  "https://library-fe-one.vercel.app",
-  "http://127.0.0.1:5173",
-  "http://127.0.0.1:4173",
-  "http://localhost:3000",
-  "http://127.0.0.1:3000",
-  "http://localhost",
-  "http://127.0.0.1"
-];
-
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow requests with no origin (like mobile apps, postman, curl)
-      if (!origin) return callback(null, true);
-
-      // In development, allow any origin to make local/network development easy
-      if (process.env.NODE_ENV !== "production") {
+      if (isOriginAllowed(origin)) {
         return callback(null, true);
       }
-
-      if (allowedOrigins.includes(origin)) {
-        return callback(null, true);
-      }
-
-      callback(new Error("Not allowed by CORS"));
+      // Reject disallowed origins without throwing an unhandled Error (avoids HTTP 500 log spam)
+      return callback(null, false);
     },
     credentials: true,
     exposedHeaders: ["Content-Disposition"]
@@ -88,6 +69,7 @@ app.use(
     "/api/auth/sign-up",
     "/api/auth/forget-password",
     "/api/auth/forgot-password",
+    "/api/auth/request-password-reset",
     "/api/auth/reset-password"
   ],
   authLimiter
@@ -110,10 +92,78 @@ app.get(["/api/auth/get-session", "/auth/get-session"], async (req, res, next) =
   }
 });
 
+// Block banned or soft-deleted users before credential sign-in creates any session
+app.post("/api/auth/sign-in/email", async (req, res, next) => {
+  try {
+    const rawEmail = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
+    if (rawEmail) {
+      const { db } = await import("./db");
+      const { Users } = await import("./db/schema");
+      const { eq, sql } = await import("drizzle-orm");
+      const { isUserBanned, formatBannedUserMessage } = await import("./utils/user-ban-policy");
+      const targetUser = await db.query.Users.findFirst({
+        where: sql`lower(${Users.email}) = ${rawEmail}`,
+        columns: {
+          id: true,
+          banned: true,
+          banReason: true,
+          banExpires: true,
+          deletedAt: true,
+        },
+      });
+      if (isUserBanned(targetUser)) {
+        return res.status(403).json({
+          success: false,
+          code: "USER_BANNED",
+          message: formatBannedUserMessage(targetUser?.banReason),
+          data: null,
+        });
+      }
+    }
+    next();
+  } catch (error) {
+    next(error);
+  }
+});
+
 // Better Auth Handler — harus SEBELUM custom routes
 // agar semua /api/auth/* (sign-in/email, sign-up/email, dll) ditangani oleh
 // better-auth yang bisa meng-set cookie session ke browser
 app.all("/api/auth/*path", toNodeHandler(auth));
+
+// CSRF Origin Guard for cookie-authenticated Express mutations
+app.use((req, res, next) => {
+  const method = req.method.toUpperCase();
+  if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
+    return next();
+  }
+  const authHeader = req.headers.authorization;
+  if (typeof authHeader === "string" && authHeader.toLowerCase().startsWith("bearer ")) {
+    return next();
+  }
+  const cookieHeader = req.headers.cookie;
+  const hasSessionCookie =
+    typeof cookieHeader === "string" && cookieHeader.includes("better-auth.session_token=");
+  if (!hasSessionCookie) {
+    return next();
+  }
+  const origin = req.headers.origin;
+  if (typeof origin === "string" && !isOriginAllowed(origin)) {
+    return res.status(403).json({
+      success: false,
+      message: "Forbidden - Origin tidak diizinkan untuk permintaan cookie-authenticated",
+      data: null,
+    });
+  }
+  if (!origin && req.headers["sec-fetch-site"] === "cross-site") {
+    return res.status(403).json({
+      success: false,
+      message: "Forbidden - Permintaan cross-site ditolak",
+      data: null,
+    });
+  }
+  return next();
+});
 
 // Routes
 app.use("/api", routes);
@@ -148,6 +198,59 @@ async function runPendingMigrations() {
     `);
   } catch (itemEnumErr) {
     console.warn("[Database] item_status enum update error:", itemEnumErr);
+  }
+
+  // Deduplicate historical overlapping active/pending loans per item before creating partial unique index
+  try {
+    const { sql } = await import("drizzle-orm");
+    await db.execute(sql`
+      WITH ranked_active_loans AS (
+        SELECT
+          "id",
+          ROW_NUMBER() OVER (
+            PARTITION BY "item_id"
+            ORDER BY
+              CASE
+                WHEN "status" = 'extended' THEN 0
+                WHEN "status" = 'approved' THEN 1
+                ELSE 2
+              END,
+              "created_at" DESC,
+              "id" DESC
+          ) AS rn
+        FROM "loans"
+        WHERE "status" IN ('pending', 'approved', 'extended')
+          AND "deleted_at" IS NULL
+      )
+      UPDATE "loans"
+      SET "status" = 'rejected',
+          "updated_at" = NOW()
+      FROM ranked_active_loans
+      WHERE "loans"."id" = ranked_active_loans."id"
+        AND ranked_active_loans.rn > 1;
+    `);
+    await db.execute(sql`
+      CREATE UNIQUE INDEX IF NOT EXISTS "loan_single_active_item_idx"
+      ON "loans" ("item_id")
+      WHERE "status" IN ('pending', 'approved', 'extended') AND "deleted_at" IS NULL;
+    `);
+  } catch (loanIdxErr) {
+    console.warn("[Database] loan_single_active_item_idx initialization warning:", loanIdxErr);
+  }
+
+  // Ensure export tracking columns exist on bibliographies and items
+  try {
+    const { sql } = await import("drizzle-orm");
+    await db.execute(sql`
+      ALTER TABLE "bibliographies" ADD COLUMN IF NOT EXISTS "last_exported_at" timestamp;
+      ALTER TABLE "bibliographies" ADD COLUMN IF NOT EXISTS "export_count" integer DEFAULT 0 NOT NULL;
+      ALTER TABLE "items" ADD COLUMN IF NOT EXISTS "last_exported_at" timestamp;
+      ALTER TABLE "items" ADD COLUMN IF NOT EXISTS "export_count" integer DEFAULT 0 NOT NULL;
+      ALTER TABLE "members" ADD COLUMN IF NOT EXISTS "study_program" varchar(255);
+      ALTER TABLE "members" ADD COLUMN IF NOT EXISTS "address" text;
+    `);
+  } catch (exportTrackErr) {
+    console.warn("[Database] export tracking columns initialization warning:", exportTrackErr);
   }
 
   // Ensure collection_types columns & seed default classification (Sirkulasi & Referensi)

@@ -55,3 +55,50 @@ export function resolveCoverUrl(image: string | null | undefined): string | null
 
   return null;
 }
+
+export function isRenderableSignatureSrc(signature: string | null | undefined): boolean {
+  if (!signature || typeof signature !== "string") return false;
+  const trimmed = signature.trim();
+  return (
+    trimmed.startsWith("data:image/") ||
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("https://") ||
+    trimmed.startsWith("/api/") ||
+    trimmed.startsWith("blob:")
+  );
+}
+
+/**
+ * Resolves returnStaffSignature (legacy base64 data:image or new S3 key evidence/...) into a renderable URL.
+ */
+export function resolveReturnSignatureUrl(
+  loanId: string | undefined | null,
+  signature: string | null | undefined
+): string | null {
+  if (!signature || typeof signature !== "string") return null;
+  const trimmed = signature.trim();
+  if (!trimmed) return null;
+
+  if (
+    trimmed.startsWith("data:image/") ||
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("https://") ||
+    trimmed.startsWith("blob:")
+  ) {
+    return trimmed;
+  }
+
+  if (trimmed.startsWith("/api/")) {
+    return `${API_BASE_URL}${trimmed}`;
+  }
+
+  if (
+    trimmed.startsWith("evidence/") ||
+    trimmed.startsWith("library/") ||
+    trimmed.startsWith("s3://")
+  ) {
+    return loanId ? `${API_BASE_URL}/api/loans/${loanId}/return-signature` : null;
+  }
+
+  return null;
+}

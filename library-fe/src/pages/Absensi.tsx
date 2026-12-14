@@ -10,8 +10,14 @@ import {
   Sparkles,
   Camera,
   ScanLine,
+  Radio,
 } from "lucide-react";
-import { studyProgramApi, guestApi, type StudyProgram } from "@/api/client";
+import {
+  studyProgramApi,
+  guestApi,
+  type StudyProgram,
+  type GuestLookupResponse,
+} from "@/api/client";
 import {
   Select,
   SelectContent,
@@ -99,6 +105,15 @@ export default function Absensi() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isCameraOpen, setIsCameraOpen] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [detectedMember, setDetectedMember] = useState<GuestLookupResponse | null>(null);
+  const [isLookingUp, setIsLookingUp] = useState(false);
+
+  // Simulator Mode ("Kartu Menempel di Scanner")
+  const [isSimulatorOpen, setIsSimulatorOpen] = useState(false);
+  const [simCardCode, setSimCardCode] = useState("230511001");
+  const [simPhase, setSimPhase] = useState<"idle" | "reading" | "detected" | "not_found">("idle");
+  const [autoCheckInOnSim, setAutoCheckInOnSim] = useState(true);
+
   const [successData, setSuccessData] = useState<{
     name: string;
     nim?: string;
@@ -115,6 +130,11 @@ export default function Absensi() {
   const nimInputRef = useRef<HTMLInputElement>(null);
   const fullNameInputRef = useRef<HTMLInputElement>(null);
   const isSubmittingRef = useRef(false);
+  const lookupSeqRef = useRef(0);
+  const autoFilledRef = useRef<{ name: string; prodi: string }>({
+    name: "",
+    prodi: "",
+  });
 
   // Focus NIM / Card input automatically on load
   const focusNimInput = useCallback(() => {
@@ -163,6 +183,85 @@ export default function Absensi() {
     };
   }, []);
 
+  const resolveStudyProgramOption = useCallback(
+    (rawProdi?: string | null, rawFaculty?: string | null): string => {
+      const candidates = [rawProdi, rawFaculty]
+        .map((v) => v?.trim())
+        .filter((v): v is string => Boolean(v && v !== "-"));
+      for (const candidate of candidates) {
+        const matched = studyProgramsList.find(
+          (sp) => sp.name.toLowerCase() === candidate.toLowerCase()
+        );
+        if (matched) return matched.name;
+      }
+      return candidates[0] || "";
+    },
+    [studyProgramsList]
+  );
+
+  const applyDetectedProfile = useCallback(
+    (profile: GuestLookupResponse | null) => {
+      setDetectedMember(profile);
+      if (!profile) return;
+
+      const resolvedProdi = resolveStudyProgramOption(profile.prodi, profile.faculty);
+      setFullName((prev) => {
+        if (!prev.trim() || prev === autoFilledRef.current.name) {
+          autoFilledRef.current.name = profile.name;
+          return profile.name;
+        }
+        return prev;
+      });
+      if (resolvedProdi) {
+        setStudyProgram((prev) => {
+          if (!prev.trim() || prev === autoFilledRef.current.prodi) {
+            autoFilledRef.current.prodi = resolvedProdi;
+            return resolvedProdi;
+          }
+          return prev;
+        });
+      }
+    },
+    [resolveStudyProgramOption]
+  );
+
+  // Auto-detect real-time ketika NIM / No. Kartu discan atau diketik
+  useEffect(() => {
+    const trimmed = nim.trim();
+    if (trimmed.length < 5 || isSubmitting || typeof guestApi.lookup !== "function") {
+      setDetectedMember(null);
+      setIsLookingUp(false);
+      return;
+    }
+
+    const seq = ++lookupSeqRef.current;
+    let active = true;
+    const timer = setTimeout(async () => {
+      setIsLookingUp(true);
+      try {
+        const res = await guestApi.lookup(trimmed);
+        if (!active || seq !== lookupSeqRef.current) return;
+        if (res?.data) {
+          applyDetectedProfile(res.data);
+        } else {
+          setDetectedMember(null);
+        }
+      } catch {
+        if (!active || seq !== lookupSeqRef.current) return;
+        setDetectedMember(null);
+      } finally {
+        if (active && seq === lookupSeqRef.current) {
+          setIsLookingUp(false);
+        }
+      }
+    }, 220);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [nim, isSubmitting, applyDetectedProfile]);
+
   // Direct Card / NIM Scan Attendance (without needing Nama & Prodi)
   const executeCardScan = useCallback(
     async (rawIdentifier: string) => {
@@ -198,6 +297,8 @@ export default function Absensi() {
           setNim("");
           setFullName("");
           setStudyProgram("");
+          setDetectedMember(null);
+          autoFilledRef.current = { name: "", prodi: "" };
           return;
         }
       } catch (err: unknown) {
@@ -219,6 +320,53 @@ export default function Absensi() {
       }
     },
     [focusNimInput]
+  );
+
+  // Simulasi "Kartu Menempel di Scanner"
+  const handleSimulateCardTap = useCallback(
+    async (overrideCode?: string) => {
+      const targetCode = (overrideCode ?? simCardCode).trim();
+      if (!targetCode) {
+        setErrorMessage("Masukkan NIM atau Nomor Kartu untuk disimulasikan.");
+        return;
+      }
+
+      setErrorMessage(null);
+      setSimCardCode(targetCode);
+      setSimPhase("reading");
+      autoFilledRef.current = { name: "", prodi: "" };
+      setFullName("");
+      setStudyProgram("");
+      setNim(targetCode);
+
+      let detected: GuestLookupResponse | null = null;
+      if (typeof guestApi.lookup === "function") {
+        setIsLookingUp(true);
+        try {
+          const res = await guestApi.lookup(targetCode);
+          if (res?.data) {
+            detected = res.data;
+            applyDetectedProfile(res.data);
+          }
+        } catch {
+          detected = null;
+        } finally {
+          setIsLookingUp(false);
+        }
+      }
+
+      if (detected) {
+        setSimPhase("detected");
+        playKioskBeep();
+      } else {
+        setSimPhase("not_found");
+      }
+
+      if (autoCheckInOnSim) {
+        await executeCardScan(targetCode);
+      }
+    },
+    [simCardCode, autoCheckInOnSim, applyDetectedProfile, executeCardScan]
   );
 
   // Handle Camera QR / Barcode Scan Success
@@ -336,6 +484,8 @@ export default function Absensi() {
       setNim("");
       setFullName("");
       setStudyProgram("");
+      setDetectedMember(null);
+      autoFilledRef.current = { name: "", prodi: "" };
     } catch (err: unknown) {
       const msg =
         err instanceof Error
@@ -480,15 +630,115 @@ export default function Absensi() {
         {/* RIGHT COLUMN: Clean White Form Card ("Absen Pengunjung") */}
         <div className="w-full max-w-md sm:max-w-lg">
           <div className="bg-white dark:bg-card rounded-2xl sm:rounded-3xl p-5 sm:p-7 lg:p-8 shadow-[0_25px_60px_rgba(0,0,0,0.12)] border border-slate-100 dark:border-border/80">
-            <div className="flex items-center justify-between gap-3 mb-4 sm:mb-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4 sm:mb-5">
               <h3 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-foreground tracking-tight">
                 Absen Pengunjung
               </h3>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 dark:bg-red-950/40 text-[#9D171D] px-2.5 py-1 text-[11px] font-bold shrink-0 border border-red-100 dark:border-red-900/50">
-                <ScanLine className="w-3.5 h-3.5" />
-                <span>Support Scan Kartu</span>
-              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsSimulatorOpen((prev) => !prev);
+                    setSimPhase("idle");
+                  }}
+                  aria-pressed={isSimulatorOpen}
+                  data-testid="toggle-scanner-sim"
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold border transition-colors cursor-pointer ${
+                    isSimulatorOpen
+                      ? "bg-[#9D171D] text-white border-[#9D171D]"
+                      : "bg-slate-100 dark:bg-muted text-slate-700 dark:text-slate-200 border-slate-200 dark:border-border hover:bg-slate-200/70"
+                  }`}
+                >
+                  <Radio className="w-3.5 h-3.5" />
+                  <span>Simulasi Barcode Scanner</span>
+                </button>
+                <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-red-50 dark:bg-red-950/40 text-[#9D171D] px-2.5 py-1 text-[11px] font-bold shrink-0 border border-red-100 dark:border-red-900/50">
+                  <ScanLine className="w-3.5 h-3.5" />
+                  <span>Support Scan Kartu</span>
+                </span>
+              </div>
             </div>
+
+            {/* Simulator Panel: Kartu Menempel di Scanner */}
+            {isSimulatorOpen && (
+              <div
+                data-testid="barcode-simulator-panel"
+                className="mb-4 rounded-2xl border border-dashed border-[#9D171D]/40 bg-red-50/50 dark:bg-red-950/20 p-3.5 space-y-2.5 animate-in fade-in duration-200"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`inline-block size-2.5 rounded-full ${
+                        simPhase === "reading"
+                          ? "bg-amber-500 animate-ping"
+                          : simPhase === "detected"
+                            ? "bg-emerald-500"
+                            : "bg-[#9D171D]"
+                      }`}
+                    />
+                    <p className="text-xs font-bold text-slate-800 dark:text-foreground">
+                      Mode Simulasi: Kartu Menempel di Scanner
+                    </p>
+                  </div>
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    {simPhase === "reading"
+                      ? "Membaca Kartu..."
+                      : simPhase === "detected"
+                        ? "Terdeteksi"
+                        : simPhase === "not_found"
+                          ? "Tidak Terdaftar"
+                          : "Siap"}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setSimCardCode("230511001")}
+                    className="rounded-lg border border-border bg-white dark:bg-card px-2 py-1 text-[11px] font-semibold text-foreground hover:border-[#9D171D] cursor-pointer"
+                  >
+                    Kartu Mahasiswa (230511001)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSimCardCode("UMCLIB-20261128-ABCD1234")}
+                    className="rounded-lg border border-border bg-white dark:bg-card px-2 py-1 text-[11px] font-semibold text-foreground hover:border-[#9D171D] cursor-pointer"
+                  >
+                    Kartu Anggota (UMCLIB)
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    aria-label="Kode kartu simulasi"
+                    value={simCardCode}
+                    onChange={(e) => setSimCardCode(e.target.value)}
+                    placeholder="NIM / No. Kartu untuk disimulasikan..."
+                    className="flex-1 rounded-xl border border-slate-200 dark:border-border bg-white dark:bg-card px-3 py-1.5 text-xs font-mono text-foreground focus:outline-none focus:border-[#9D171D]"
+                  />
+                  <button
+                    type="button"
+                    disabled={isSubmitting || simPhase === "reading"}
+                    onClick={() => void handleSimulateCardTap()}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#9D171D] hover:bg-[#8F0B11] px-3 py-1.5 text-xs font-bold text-white shadow-xs transition-all active:scale-[0.98] disabled:opacity-60 cursor-pointer shrink-0"
+                  >
+                    <ScanLine className="w-3.5 h-3.5" />
+                    <span>Tempelkan Kartu ke Scanner</span>
+                  </button>
+                </div>
+
+                <label className="flex items-center gap-2 text-[11px] text-muted-foreground cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={autoCheckInOnSim}
+                    onChange={(e) => setAutoCheckInOnSim(e.target.checked)}
+                    className="accent-[#9D171D]"
+                  />
+                  <span>Otomatis catat kehadiran &amp; bunyikan beep setelah identitas terdeteksi</span>
+                </label>
+              </div>
+            )}
 
             {/* Error Notification Alert */}
             {errorMessage && (
@@ -551,6 +801,37 @@ export default function Absensi() {
                 <p className="text-[11px] text-slate-500 dark:text-muted-foreground mt-1 leading-snug">
                   💡 Scan kartu / tekan <strong>Scan Kartu</strong> untuk absensi cepat tanpa isi Nama &amp; Prodi.
                 </p>
+
+                {/* Auto-Detected Member Banner */}
+                {isLookingUp && (
+                  <div className="mt-2 flex items-center gap-2 rounded-xl border border-slate-200 dark:border-border bg-slate-50 dark:bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#9D171D]" />
+                    <span>Mendeteksi identitas dari kartu / NIM...</span>
+                  </div>
+                )}
+
+                {!isLookingUp && detectedMember && (
+                  <div
+                    data-testid="detected-member-banner"
+                    className="mt-2 rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/30 px-3 py-2 text-xs space-y-0.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        Identitas Terdeteksi Otomatis
+                      </span>
+                      <span className="font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+                        {detectedMember.nim || detectedMember.cardNumber}
+                      </span>
+                    </div>
+                    <p className="font-semibold text-foreground">
+                      {detectedMember.name}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">
+                      Prodi / Unit: <strong className="text-foreground">{detectedMember.prodi !== "-" ? detectedMember.prodi : detectedMember.faculty}</strong>
+                    </p>
+                  </div>
+                )}
               </div>
 
               {/* Field 2: Nama Lengkap (tetap tampil untuk tamu / manual) */}
@@ -602,6 +883,13 @@ export default function Absensi() {
                           {prodi.name}
                         </SelectItem>
                       ))}
+                      {studyProgram &&
+                        studyProgram !== GENERAL_PUBLIC_OPTION &&
+                        !studyProgramsList.some(
+                          (sp) => sp.name.toLowerCase() === studyProgram.toLowerCase()
+                        ) && (
+                          <SelectItem value={studyProgram}>{studyProgram}</SelectItem>
+                        )}
                     </SelectContent>
                   </Select>
                 </div>

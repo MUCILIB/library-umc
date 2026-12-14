@@ -148,7 +148,13 @@ const authController = new AuthController();
  *       500:
  *         description: Server Error
  */
-router.post("/campus/verify", authLimiter, authController.login);
+router.post(
+  "/campus/verify",
+  isAuthenticated,
+  requirePermission("users", "view"),
+  authLimiter,
+  authController.login
+);
 
 /**
  * @swagger
@@ -185,6 +191,20 @@ router.get(
   isAuthenticated,
   requirePermission("users", "view"),
   authController.getAllUsers
+);
+
+router.get(
+  "/users/:id/detail",
+  isAuthenticated,
+  requirePermission("users", "view"),
+  authController.getUserDetail
+);
+
+router.patch(
+  "/users/:id/detail",
+  isAuthenticated,
+  requirePermission("users", "edit"),
+  authController.updateUserDetail
 );
 
 router.post(

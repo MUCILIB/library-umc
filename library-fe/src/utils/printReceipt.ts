@@ -1,3 +1,5 @@
+import { isRenderableSignatureSrc } from "@/utils/imageUrl";
+
 export interface ReturnReceiptData {
   receiptNo: string;
   returnDate: string;
@@ -132,8 +134,8 @@ export function generateThermalReceiptHtml(data: ReturnReceiptData): string {
     fineAmount > 0 ? escapeHtml(data.fineStatus || "LUNAS") : "BEBAS DENDA";
 
   const signatureHtml =
-    data.signature && data.signature.startsWith("data:image")
-      ? `<img src="${data.signature}" alt="Tanda Tangan" class="sig-img" />`
+    data.signature && isRenderableSignatureSrc(data.signature)
+      ? `<img src="${escapeHtml(data.signature)}" alt="Tanda Tangan" class="sig-img" />`
       : `<div class="sig-placeholder">[ Tanda Tangan Sah ]</div>`;
 
   return `<!DOCTYPE html>
@@ -523,8 +525,8 @@ export function generateLoanThermalReceiptHtml(data: LoanReceiptData): string {
   const formattedDateTime = formatReceiptDateTime(data.loanDate);
 
   const signatureHtml =
-    data.signature && data.signature.startsWith("data:image")
-      ? `<img src="${data.signature}" alt="Tanda Tangan" class="sig-img" />`
+    data.signature && isRenderableSignatureSrc(data.signature)
+      ? `<img src="${escapeHtml(data.signature)}" alt="Tanda Tangan" class="sig-img" />`
       : `<div class="sig-placeholder">[ Tanda Tangan Sah ]</div>`;
 
   return `<!DOCTYPE html>

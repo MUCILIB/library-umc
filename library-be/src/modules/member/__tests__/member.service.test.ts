@@ -310,4 +310,24 @@ describe("MemberService - Card Renewal Workflow", () => {
       expect(Math.abs(updatedData.cardExpiresAt.getTime() - expectedApprox)).toBeLessThan(5000);
     });
   });
+
+  describe("getBorrowEligibilityByUserId - Banned Guard", () => {
+    it("menolak kelayakan pinjam jika user berstatus banned meskipun kartu masih active", async () => {
+      (db.query.members.findFirst as any).mockResolvedValueOnce({
+        id: "mem-banned",
+        userId: "user-banned",
+        cardStatus: "active",
+        cardNumber: "UMCLIB-2026-BAD",
+        user: {
+          id: "user-banned",
+          banned: true,
+          banReason: "Pelanggaran peminjaman",
+        },
+      });
+
+      const res = await memberService.getBorrowEligibilityByUserId("user-banned");
+      expect(res.success).toBe(false);
+      expect(res.message).toMatch(/diblokir/i);
+    });
+  });
 });
