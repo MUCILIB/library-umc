@@ -50,10 +50,16 @@ function createMockPdfResponse() {
 }
 
 describe("Book Label & Barcode PDF", () => {
-  it("validates perPage query options (4, 6, 8, 10, 12) and defaults to 6", () => {
-    expect(bookLabelsPdfQuerySchema.parse({}).perPage).toBe(6);
-    expect(bookLabelsPdfQuerySchema.parse({ perPage: "12" }).perPage).toBe(12);
+  it("validates perPage and codeType query options with safe defaults", () => {
+    const defaults = bookLabelsPdfQuerySchema.parse({});
+    expect(defaults.perPage).toBe(6);
+    expect(defaults.codeType).toBe("barcode");
+    expect(bookLabelsPdfQuerySchema.parse({ perPage: "12", codeType: "qr" })).toEqual({
+      perPage: 12,
+      codeType: "qr",
+    });
     expect(bookLabelsPdfQuerySchema.safeParse({ perPage: "5" }).success).toBe(false);
+    expect(bookLabelsPdfQuerySchema.safeParse({ codeType: "invalid" }).success).toBe(false);
   });
 
   it("returns expected grid layouts for each perPage preset", () => {
@@ -198,5 +204,55 @@ describe("Book Label & Barcode PDF", () => {
     );
     const buf12 = await res12.getBuffer();
     expect((await PdfLibDocument.load(buf12)).getPageCount()).toBe(2);
+  });
+
+  it("generates QR Code label PDF when codeType='qr' with distinct filename, QR vector modules, and item metadata", async () => {
+    const res = createMockPdfResponse();
+    const textSpy = vi.spyOn(PDFDocument.prototype, "text");
+
+    const items = [
+      {
+        id: "item-qr-1",
+        itemCode: "S-26-20001-c1",
+        qrToken: "qr-token-unique-001",
+        callNumber: "348.1 JOH b",
+      },
+      {
+        id: "item-qr-2",
+        itemCode: "S-26-20001-c2",
+        callNumber: "348.1 JOH b",
+      },
+    ];
+
+    streamBookLabelsPdf(
+      res,
+      {
+        id: "bib-qr",
+        title: "Bahasa Inggris untuk Pemula",
+        classification: "348.1",
+        callNumber: "348.1 JOH b",
+        authors: [{ name: "Sarah Johnson" }],
+        items,
+      },
+      items,
+      6,
+      "qr"
+    );
+
+    const pdfBuffer = await res.getBuffer();
+    const printedTexts = textSpy.mock.calls.map((c) => String(c[0]));
+    textSpy.mockRestore();
+
+    expect(res.headers["content-type"]).toBe("application/pdf");
+    expect(res.headers["content-disposition"]).toContain("label-buku-qr_bahasa-inggris-untuk-pemula_6-per-lembar.pdf");
+    expect(printedTexts).toContain("Bahasa Inggris untuk Pemula");
+    expect(printedTexts).toContain("Penulis: Sarah Johnson");
+    expect(printedTexts).toContain("QR CODE SIRKULASI");
+    expect(printedTexts).toContain("S-26-20001-c1");
+    expect(printedTexts).toContain("S-26-20001-c2");
+    expect(printedTexts).toContain("KLASIFIKASI");
+
+    const parsed = await PdfLibDocument.load(pdfBuffer);
+    expect(parsed.getPageCount()).toBe(1);
   });
 });

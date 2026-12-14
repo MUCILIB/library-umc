@@ -1,9 +1,13 @@
 import type { Response } from "express";
 import PDFDocument from "pdfkit";
 import { drawCode128OnPdf } from "../../../utils/code128";
+import { drawQrCodeOnPdf } from "../../../utils/qrcode-pdf";
 
 export const ALLOWED_LABELS_PER_PAGE = [4, 6, 8, 10, 12] as const;
 export type LabelsPerPage = (typeof ALLOWED_LABELS_PER_PAGE)[number];
+
+export const ALLOWED_LABEL_CODE_TYPES = ["barcode", "qr"] as const;
+export type LabelCodeType = (typeof ALLOWED_LABEL_CODE_TYPES)[number];
 
 export interface LabelGridLayout {
   cols: number;
@@ -16,6 +20,7 @@ export interface BookLabelItemInput {
   itemCode: string;
   inventoryCode?: string | null;
   callNumber?: string | null;
+  qrToken?: string | null;
 }
 
 export interface BookLabelBibliographyInput {
@@ -119,18 +124,21 @@ function slugifyFilename(value: string): string {
 
 /**
  * Generates an A4 portrait PDF sheet containing combined horizontal (flex) book labels:
- * - Left section: Header, Judul Buku, Penulis, and Code 128 Barcode + Kode Item
+ * - Left section: Header, Judul Buku, Penulis, and either Code 128 Barcode or QR Code + Kode Item
  * - Right section (book spine): No. Klasifikasi / Call Number prominently stacked & centered
  */
 export function streamBookLabelsPdf(
   res: Response,
   bib: BookLabelBibliographyInput,
   itemsToPrint: BookLabelItemInput[],
-  perPage = 6
+  perPage = 6,
+  codeType: LabelCodeType = "barcode"
 ): void {
   const layout = getLabelGridLayout(perPage);
+  const resolvedCodeType: LabelCodeType = codeType === "qr" ? "qr" : "barcode";
   const slug = slugifyFilename(bib.title) || "koleksi";
-  const filename = `label-buku_${slug}_${layout.perPage}-per-lembar.pdf`;
+  const filePrefix = resolvedCodeType === "qr" ? "label-buku-qr" : "label-buku";
+  const filename = `${filePrefix}_${slug}_${layout.perPage}-per-lembar.pdf`;
 
   res.setHeader("Content-Type", "application/pdf");
   res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
@@ -248,28 +256,32 @@ export function streamBookLabelsPdf(
       .stroke();
     doc.restore();
 
-    // --- LEFT PANEL: Judul Buku, Nama Penulis, & Barcode ---
+    // --- LEFT PANEL: Judul Buku, Nama Penulis, & Barcode / QR Code ---
     const padX = 8;
     const leftInnerW = leftPanelW - padX * 2;
-    const leftBodyTop = cardY + headerH + 6;
+    const isQrMode = resolvedCodeType === "qr";
+    const leftBodyTop = cardY + headerH + (isQrMode ? 4 : 6);
 
     const barcodeH = 29;
     const codeTextH = 11;
-    const barcodeBlockH = barcodeH + codeTextH + 10;
-    const dividerY = cardY + cardH - barcodeBlockH;
+    const qrSize = 60;
+    const codeBlockH = isQrMode ? qrSize + 7 : barcodeH + codeTextH + 10;
+    const dividerY = cardY + cardH - codeBlockH;
 
-    const middleBottom = dividerY - 4;
+    const middleBottom = dividerY - (isQrMode ? 2.5 : 4);
     const availableMiddleH = Math.max(24, middleBottom - leftBodyTop);
 
-    const authorFontSize = 7.3;
+    const authorFontSize = isQrMode ? 6.7 : 7.3;
     doc.font("Helvetica").fontSize(authorFontSize);
     const authorLineH = doc.currentLineHeight(true);
-    const maxAuthorH = Math.min(authorLineH * 1.8, availableMiddleH * 0.38);
+    const maxAuthorH = isQrMode
+      ? authorLineH * 1.15
+      : Math.min(authorLineH * 1.8, availableMiddleH * 0.38);
 
-    const titleFontSize = 8.6;
+    const titleFontSize = isQrMode ? 7.9 : 8.6;
     doc.font("Helvetica-Bold").fontSize(titleFontSize);
     const titleLineH = doc.currentLineHeight(true);
-    const maxTitleH = Math.max(titleLineH * 1.1, availableMiddleH - maxAuthorH - 3);
+    const maxTitleH = Math.max(titleLineH * 1.1, availableMiddleH - maxAuthorH - 2);
     const actualTitleH = Math.min(
       maxTitleH,
       doc.heightOfString(titleText, { width: leftInnerW })
@@ -285,7 +297,7 @@ export function streamBookLabelsPdf(
         ellipsis: true,
       });
 
-    const authorY = leftBodyTop + actualTitleH + 3;
+    const authorY = leftBodyTop + actualTitleH + (isQrMode ? 1.5 : 3);
     const remainingAuthorH = Math.max(authorLineH, middleBottom - authorY);
     doc
       .fillColor("#475569")
@@ -297,7 +309,7 @@ export function streamBookLabelsPdf(
         ellipsis: true,
       });
 
-    // Horizontal divider above barcode
+    // Horizontal divider above code block
     doc.save();
     doc
       .moveTo(cardX + padX, dividerY)
@@ -307,19 +319,69 @@ export function streamBookLabelsPdf(
       .stroke();
     doc.restore();
 
-    // Code 128 Barcode + Kode Item
-    const barcodeY = dividerY + 4.5;
-    drawCode128OnPdf(doc, item.itemCode, cardX + padX, barcodeY, leftInnerW, barcodeH);
+    if (isQrMode) {
+      // Vector QR Code (left) + Kode Item metadata (right)
+      const qrX = cardX + padX;
+      const qrY = dividerY + 3.5;
+      const qrPayload =
+        (typeof item.qrToken === "string" && item.qrToken.trim()) || item.itemCode;
 
-    doc
-      .fillColor("#0F172A")
-      .font("Courier-Bold")
-      .fontSize(7.8)
-      .text(item.itemCode, cardX + padX, barcodeY + barcodeH + 2, {
-        width: leftInnerW,
-        align: "center",
-        lineBreak: false,
-      });
+      drawQrCodeOnPdf(doc, qrPayload, qrX, qrY, qrSize);
+
+      // Subtle border around QR box
+      doc.save();
+      doc
+        .roundedRect(qrX, qrY, qrSize, qrSize, 2)
+        .lineWidth(0.4)
+        .strokeColor("#CBD5E1")
+        .stroke();
+      doc.restore();
+
+      const metaX = qrX + qrSize + 7;
+      const metaW = Math.max(40, splitX - padX - metaX);
+
+      doc
+        .fillColor("#64748B")
+        .font("Helvetica-Bold")
+        .fontSize(5.5)
+        .text("QR CODE SIRKULASI", metaX, qrY + 11, {
+          width: metaW,
+          lineBreak: false,
+        });
+
+      doc
+        .fillColor("#0F172A")
+        .font("Courier-Bold")
+        .fontSize(7.8)
+        .text(item.itemCode, metaX, qrY + 22, {
+          width: metaW,
+          height: 22,
+          ellipsis: true,
+        });
+
+      doc
+        .fillColor("#64748B")
+        .font("Helvetica")
+        .fontSize(5.4)
+        .text("Pindai untuk sirkulasi", metaX, qrY + qrSize - 13, {
+          width: metaW,
+          lineBreak: false,
+        });
+    } else {
+      // Code 128 Barcode + Kode Item
+      const barcodeY = dividerY + 4.5;
+      drawCode128OnPdf(doc, item.itemCode, cardX + padX, barcodeY, leftInnerW, barcodeH);
+
+      doc
+        .fillColor("#0F172A")
+        .font("Courier-Bold")
+        .fontSize(7.8)
+        .text(item.itemCode, cardX + padX, barcodeY + barcodeH + 2, {
+          width: leftInnerW,
+          align: "center",
+          lineBreak: false,
+        });
+    }
 
     // --- RIGHT PANEL (SPINE): No. Klasifikasi ---
     const spinePadX = 6;
