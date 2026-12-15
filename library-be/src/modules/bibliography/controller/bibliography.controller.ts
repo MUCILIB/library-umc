@@ -144,7 +144,8 @@ export class BibliographyController {
           items: allItems,
         },
         itemsToPrint,
-        validation.data.perPage
+        validation.data.perPage,
+        validation.data.codeType
       );
     } catch (error) {
       next(error);

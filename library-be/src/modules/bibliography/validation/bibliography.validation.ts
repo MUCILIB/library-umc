@@ -107,6 +107,7 @@ export const bookLabelsPdfQuerySchema = z.object({
     })
     .default(6),
   itemIds: z.string().optional(),
+  codeType: z.enum(["barcode", "qr"]).default("barcode"),
 });
 
 export type CreateBibliographyData = z.infer<typeof createBibliographySchema>;

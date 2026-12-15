@@ -52,10 +52,13 @@ describe("PrintBookLabelsModal", () => {
       message: "ok",
       data: mockItems,
     });
-    vi.mocked(bibliographyApi.fetchLabelsPdf).mockResolvedValue({
+    vi.mocked(bibliographyApi.fetchLabelsPdf).mockImplementation(async (_id, params) => ({
       blob: new Blob(["%PDF-1.4"], { type: "application/pdf" }),
-      filename: "label-buku_algoritma_6-per-lembar.pdf",
-    });
+      filename:
+        params?.codeType === "qr"
+          ? `label-buku-qr_algoritma_${params?.perPage || 6}-per-lembar.pdf`
+          : `label-buku_algoritma_${params?.perPage || 6}-per-lembar.pdf`,
+    }));
 
     globalThis.URL.createObjectURL = vi.fn(() => "blob:mock-pdf");
     globalThis.URL.revokeObjectURL = vi.fn();
@@ -78,13 +81,30 @@ describe("PrintBookLabelsModal", () => {
     // Change layout from 6 to 12 per sheet
     fireEvent.click(screen.getByText("12").closest("button")!);
 
-    // Trigger PDF download
+    // Trigger PDF download with default Barcode codeType
     fireEvent.click(screen.getByText("Unduh PDF Label"));
 
     await waitFor(() => {
       expect(bibliographyApi.fetchLabelsPdf).toHaveBeenCalledWith("bib-label-1", {
         perPage: 12,
         itemIds: undefined,
+        codeType: "barcode",
+      });
+    });
+
+    // Switch code type to QR Code
+    fireEvent.click(screen.getByRole("radio", { name: /QR Code/i }));
+    expect(screen.getByLabelText("QR Code S-26-10001-c1")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Barcode S-26-10001-c1")).not.toBeInTheDocument();
+
+    // Trigger PDF download with QR Code
+    fireEvent.click(screen.getByText("Unduh PDF Label"));
+
+    await waitFor(() => {
+      expect(bibliographyApi.fetchLabelsPdf).toHaveBeenLastCalledWith("bib-label-1", {
+        perPage: 12,
+        itemIds: undefined,
+        codeType: "qr",
       });
     });
   });

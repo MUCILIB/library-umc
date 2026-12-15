@@ -320,12 +320,15 @@ export const bibliographyApi = {
 
   fetchLabelsPdf: async (
     id: string,
-    params?: { perPage?: number; itemIds?: string[] }
+    params?: { perPage?: number; itemIds?: string[]; codeType?: "barcode" | "qr" }
   ): Promise<{ blob: Blob; filename: string }> => {
     const search = new URLSearchParams();
     if (params?.perPage) search.set("perPage", String(params.perPage));
     if (params?.itemIds && params.itemIds.length > 0) {
       search.set("itemIds", params.itemIds.join(","));
+    }
+    if (params?.codeType) {
+      search.set("codeType", params.codeType);
     }
     const qs = search.toString();
     const response = await fetch(
@@ -344,9 +347,10 @@ export const bibliographyApi = {
       throw new Error(errJson?.message || `Gagal membuat PDF label (${response.status})`);
     }
 
+    const fallbackPrefix = params?.codeType === "qr" ? "label-buku-qr" : "label-buku";
     const filename =
       extractFilenameFromHeader(response.headers?.get?.("Content-Disposition")) ||
-      `label-buku_${params?.perPage || 6}-per-lembar.pdf`;
+      `${fallbackPrefix}_${params?.perPage || 6}-per-lembar.pdf`;
     const blob = await response.blob();
     return { blob, filename };
   },
