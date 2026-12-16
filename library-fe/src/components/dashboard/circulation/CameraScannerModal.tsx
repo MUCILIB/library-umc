@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { AlertCircle, X, SwitchCamera, Barcode } from "lucide-react";
+import { AlertCircle, X, SwitchCamera, Barcode, RotateCcw } from "lucide-react";
 import Modal from "@/components/ui/modal";
 import { BrowserMultiFormatReader, BarcodeFormat, DecodeHintType } from "@zxing/library";
 
@@ -54,6 +54,7 @@ export function CameraScannerModal({ isOpen, onClose, onScanSuccess }: CameraSca
   const [isScanning, setIsScanning] = useState(false);
   const [cameras, setCameras] = useState<MediaDeviceInfo[]>([]);
   const [cameraIndex, setCameraIndex] = useState(0);
+  const [retryNonce, setRetryNonce] = useState(0);
 
   const cleanupScanner = useCallback(() => {
     if (readerRef.current) {
@@ -63,6 +64,14 @@ export function CameraScannerModal({ isOpen, onClose, onScanSuccess }: CameraSca
       readerRef.current = null;
     }
     if (videoRef.current) {
+      const stream = videoRef.current.srcObject as MediaStream | null;
+      if (stream && typeof stream.getTracks === "function") {
+        stream.getTracks().forEach((track) => {
+          try {
+            track.stop();
+          } catch (_e) {}
+        });
+      }
       videoRef.current.srcObject = null;
     }
     setIsScanning(false);
@@ -72,6 +81,11 @@ export function CameraScannerModal({ isOpen, onClose, onScanSuccess }: CameraSca
     cleanupScanner();
     onClose();
   }, [cleanupScanner, onClose]);
+
+  const handleRetry = useCallback(() => {
+    cleanupScanner();
+    setRetryNonce((prev) => prev + 1);
+  }, [cleanupScanner]);
 
   const handleSwitchCamera = useCallback(() => {
     if (cameras.length <= 1) return;
@@ -98,6 +112,22 @@ export function CameraScannerModal({ isOpen, onClose, onScanSuccess }: CameraSca
     readerRef.current = reader;
 
     async function startScanning() {
+      if (typeof window !== "undefined" && !window.isSecureContext) {
+        if (isMounted) {
+          setIsScanning(false);
+          setErrorMsg("Kamera hanya dapat diakses melalui koneksi aman (HTTPS atau localhost).");
+        }
+        return;
+      }
+
+      if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+        if (isMounted) {
+          setIsScanning(false);
+          setErrorMsg("Browser tidak mendukung akses kamera atau diblokir oleh kebijakan situs.");
+        }
+        return;
+      }
+
       try {
         let devices: MediaDeviceInfo[] = [];
         try {
@@ -106,7 +136,7 @@ export function CameraScannerModal({ isOpen, onClose, onScanSuccess }: CameraSca
             setCameras(devices);
           }
         } catch (_devErr) {
-          // Ignore enumeration failure
+          // Ignore pre-permission enumeration failure; decodeFromVideoDevice will prompt for camera
         }
 
         if (!isMounted || !videoRef.current) return;
@@ -129,16 +159,28 @@ export function CameraScannerModal({ isOpen, onClose, onScanSuccess }: CameraSca
             }
           }
         );
+
+        // Refresh device list after permission is granted so Switch Camera works reliably
+        if (isMounted && devices.length === 0) {
+          try {
+            const refreshed = await reader.listVideoInputDevices();
+            if (isMounted && refreshed.length > 0) {
+              setCameras(refreshed);
+            }
+          } catch (_e) {}
+        }
       } catch (err: any) {
         if (isMounted) {
           setIsScanning(false);
           const name = err?.name || "";
           if (name === "NotAllowedError" || name === "PermissionDeniedError") {
-            setErrorMsg("Izin akses kamera ditolak. Berikan izin kamera pada browser untuk memindai.");
+            setErrorMsg("Izin akses kamera ditolak. Berikan izin kamera pada pengaturan browser lalu klik Coba Lagi.");
           } else if (name === "NotFoundError" || name === "DevicesNotFoundError") {
             setErrorMsg("Kamera tidak ditemukan pada perangkat ini.");
+          } else if (name === "NotReadableError" || name === "TrackStartError") {
+            setErrorMsg("Kamera sedang digunakan oleh aplikasi lain. Tutup aplikasi lain lalu klik Coba Lagi.");
           } else {
-            setErrorMsg("Tidak dapat mengaktifkan kamera. Pastikan kamera tidak digunakan oleh aplikasi lain.");
+            setErrorMsg("Tidak dapat mengaktifkan kamera. Pastikan izin kamera aktif dan perangkat tersedia.");
           }
         }
       }
@@ -150,7 +192,7 @@ export function CameraScannerModal({ isOpen, onClose, onScanSuccess }: CameraSca
       isMounted = false;
       cleanupScanner();
     };
-  }, [isOpen, cameraIndex, onScanSuccess, cleanupScanner]);
+  }, [isOpen, cameraIndex, retryNonce, onScanSuccess, cleanupScanner]);
 
   return (
     <Modal
@@ -219,13 +261,23 @@ export function CameraScannerModal({ isOpen, onClose, onScanSuccess }: CameraSca
               <p className="text-xs font-semibold text-red-200 leading-relaxed max-w-xs">
                 {errorMsg}
               </p>
-              <button
-                type="button"
-                onClick={handleClose}
-                className="px-4 py-2 bg-red-600 hover:bg-red-700 rounded-xl text-xs font-bold text-white transition-all cursor-pointer"
-              >
-                Tutup Kamera
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleRetry}
+                  className="px-4 py-2 bg-white/15 hover:bg-white/25 rounded-xl text-xs font-bold text-white transition-all cursor-pointer flex items-center gap-1.5 border border-white/20"
+                >
+                  <RotateCcw className="size-3.5" />
+                  <span>Coba Lagi</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  className="px-4 py-2 bg-red-600 hover:bg-red-700 rounded-xl text-xs font-bold text-white transition-all cursor-pointer"
+                >
+                  Tutup Kamera
+                </button>
+              </div>
             </div>
           )}
         </div>
