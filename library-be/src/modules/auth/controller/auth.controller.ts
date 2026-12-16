@@ -3,7 +3,9 @@ import { AuthService } from "../service/auth.service";
 import {
   loginSchema,
   registerSchema,
-  loginCredentialSchema
+  loginCredentialSchema,
+  createUserSchema,
+  updateUserDetailSchema,
 } from "../validation/auth.validation";
 import { UserService } from "../service/user.service";
 import {
@@ -122,14 +124,26 @@ export class AuthController {
   async createUser(req: Request, res: Response, next: NextFunction) {
     try {
       const actorUserId = String(req.user?.id || "");
-      const { name, email, password, role, nimNidn, faculty, phone } = req.body || {};
-
-      if (!name || !email) {
-        return sendError(res, "Nama dan email wajib diisi", 400);
+      const validation = createUserSchema.safeParse(req.body || {});
+      if (!validation.success) {
+        const firstMsg =
+          validation.error.issues[0]?.message || "Data pengguna tidak valid";
+        return sendError(res, firstMsg, 400);
       }
 
+      const { name, email, password, role, nimNidn, faculty, phone } =
+        validation.data;
+
       const result = await UserService.createUser(
-        { name, email, password, role, nimNidn, faculty, phone },
+        {
+          name,
+          email,
+          password: password ?? undefined,
+          role,
+          nimNidn: nimNidn ?? undefined,
+          faculty: faculty ?? undefined,
+          phone: phone ?? undefined,
+        },
         actorUserId
       );
 
@@ -347,6 +361,14 @@ export class AuthController {
         return sendError(res, "ID pengguna wajib diisi", 400);
       }
 
+      const validation = updateUserDetailSchema.safeParse(req.body || {});
+      if (!validation.success) {
+        const firstMsg =
+          validation.error.issues[0]?.message ||
+          "Data detail pengguna tidak valid";
+        return sendError(res, firstMsg, 400);
+      }
+
       const {
         name,
         nimNidn,
@@ -356,7 +378,7 @@ export class AuthController {
         address,
         institution,
         phone,
-      } = req.body || {};
+      } = validation.data;
 
       const result = await UserService.updateUserDetail(userId, {
         name,

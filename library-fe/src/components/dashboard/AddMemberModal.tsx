@@ -9,6 +9,12 @@ import {
 } from "@/components/ui/select";
 import { usersManagementService } from "@/services/dashboard/usersManagementService";
 import { useToast } from "@/hooks/useToast";
+import {
+  MEMBER_INPUT_LIMITS,
+  getIdentityNumberLabel,
+  getNumericIdentityToast,
+  sanitizeNumericIdentity,
+} from "@/lib/identityLabel";
 
 interface AddMemberModalProps {
   isOpen: boolean;
@@ -38,21 +44,54 @@ export default function AddMemberModal({ isOpen, onClose, onRefresh }: AddMember
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.name.trim() || !formData.email.trim()) {
+    const trimmedName = formData.name.trim();
+    const trimmedEmail = formData.email.trim();
+    const trimmedNim = formData.nim.trim();
+    const trimmedProdi = formData.prodi.trim();
+    const trimmedPhone = formData.phone.trim();
+    const role = ROLE_MAP[formData.accountType] || "student";
+    const identityLabel = getIdentityNumberLabel(role);
+
+    if (!trimmedName || !trimmedEmail) {
       showError("Validasi Gagal", "Nama dan Email wajib diisi.");
+      return;
+    }
+    if (trimmedName.length < MEMBER_INPUT_LIMITS.nameMin || trimmedName.length > MEMBER_INPUT_LIMITS.nameMax) {
+      showError("Validasi Gagal", `Nama anggota harus ${MEMBER_INPUT_LIMITS.nameMin}–${MEMBER_INPUT_LIMITS.nameMax} karakter.`);
+      return;
+    }
+    if (trimmedEmail.length > MEMBER_INPUT_LIMITS.emailMax) {
+      showError("Validasi Gagal", `Email maksimal ${MEMBER_INPUT_LIMITS.emailMax} karakter.`);
+      return;
+    }
+    if (trimmedNim) {
+      if (!/^\d+$/.test(trimmedNim)) {
+        showError("Validasi Gagal", `${identityLabel} hanya boleh berisi angka.`);
+        return;
+      }
+      if (trimmedNim.length < MEMBER_INPUT_LIMITS.nimNidnMin || trimmedNim.length > MEMBER_INPUT_LIMITS.nimNidnMax) {
+        showError("Validasi Gagal", `${identityLabel} harus ${MEMBER_INPUT_LIMITS.nimNidnMin}–${MEMBER_INPUT_LIMITS.nimNidnMax} digit angka.`);
+        return;
+      }
+    }
+    if (trimmedProdi.length > MEMBER_INPUT_LIMITS.facultyMax) {
+      showError("Validasi Gagal", `Prodi / Fakultas maksimal ${MEMBER_INPUT_LIMITS.facultyMax} karakter.`);
+      return;
+    }
+    if (trimmedPhone.length > MEMBER_INPUT_LIMITS.phoneMax) {
+      showError("Validasi Gagal", `Nomor telepon maksimal ${MEMBER_INPUT_LIMITS.phoneMax} karakter.`);
       return;
     }
 
     setLoading(true);
     try {
-      const role = ROLE_MAP[formData.accountType] || "student";
       await usersManagementService.createUser({
-        name: formData.name.trim(),
-        email: formData.email.trim(),
+        name: trimmedName,
+        email: trimmedEmail,
         role,
-        nimNidn: formData.nim.trim() || undefined,
-        faculty: formData.prodi.trim() || undefined,
-        phone: formData.phone.trim() || undefined,
+        nimNidn: trimmedNim || undefined,
+        faculty: trimmedProdi || undefined,
+        phone: trimmedPhone || undefined,
       });
 
       success("Anggota Ditambahkan", `Anggota ${formData.name} berhasil didaftarkan.`);
@@ -94,10 +133,16 @@ export default function AddMemberModal({ isOpen, onClose, onRefresh }: AddMember
         {/* Modal Body / Form */}
         <form onSubmit={handleSubmit} className="p-6 md:p-8 space-y-5">
           <div>
-            <label className={labelClass}>Nama Anggota</label>
+            <div className="flex items-center justify-between mb-2">
+              <label className="block text-[12px] font-extrabold text-foreground">Nama Anggota</label>
+              <span className="text-[10px] font-mono text-muted-foreground">
+                {formData.name.length}/{MEMBER_INPUT_LIMITS.nameMax}
+              </span>
+            </div>
             <input
               type="text"
               required
+              maxLength={MEMBER_INPUT_LIMITS.nameMax}
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               className={inputClass}
@@ -107,19 +152,44 @@ export default function AddMemberModal({ isOpen, onClose, onRefresh }: AddMember
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div>
-              <label className={labelClass}>NIM / NIDN</label>
+              <div className="flex items-center justify-between mb-2">
+                <label className="block text-[12px] font-extrabold text-foreground">NIM / NIDN</label>
+                <span className="text-[10px] font-mono text-muted-foreground">
+                  {formData.nim.length}/{MEMBER_INPUT_LIMITS.nimNidnMax}
+                </span>
+              </div>
               <input
                 type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={MEMBER_INPUT_LIMITS.nimNidnMax}
                 value={formData.nim}
-                onChange={(e) => setFormData({ ...formData, nim: e.target.value })}
-                className={inputClass}
+                onChange={(e) => {
+                  const identityLabel = getIdentityNumberLabel(ROLE_MAP[formData.accountType] || "student");
+                  const { digits, hadInvalidChars } = sanitizeNumericIdentity(
+                    e.target.value,
+                    MEMBER_INPUT_LIMITS.nimNidnMax
+                  );
+                  if (hadInvalidChars) {
+                    const msg = getNumericIdentityToast(identityLabel);
+                    showError(msg.title, msg.description);
+                  }
+                  setFormData({ ...formData, nim: digits });
+                }}
+                className={`${inputClass} font-mono`}
                 placeholder="Contoh: 23010001"
               />
             </div>
             <div>
-              <label className={labelClass}>Prodi / Fakultas</label>
+              <div className="flex items-center justify-between mb-2">
+                <label className="block text-[12px] font-extrabold text-foreground">Prodi / Fakultas</label>
+                <span className="text-[10px] font-mono text-muted-foreground">
+                  {formData.prodi.length}/{MEMBER_INPUT_LIMITS.facultyMax}
+                </span>
+              </div>
               <input
                 type="text"
+                maxLength={MEMBER_INPUT_LIMITS.facultyMax}
                 value={formData.prodi}
                 onChange={(e) => setFormData({ ...formData, prodi: e.target.value })}
                 className={inputClass}
@@ -147,9 +217,15 @@ export default function AddMemberModal({ isOpen, onClose, onRefresh }: AddMember
               </Select>
             </div>
             <div>
-              <label className={labelClass}>No Telpon</label>
+              <div className="flex items-center justify-between mb-2">
+                <label className="block text-[12px] font-extrabold text-foreground">No Telpon</label>
+                <span className="text-[10px] font-mono text-muted-foreground">
+                  {formData.phone.length}/{MEMBER_INPUT_LIMITS.phoneMax}
+                </span>
+              </div>
               <input
                 type="text"
+                maxLength={MEMBER_INPUT_LIMITS.phoneMax}
                 value={formData.phone}
                 onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                 className={inputClass}
@@ -159,10 +235,16 @@ export default function AddMemberModal({ isOpen, onClose, onRefresh }: AddMember
           </div>
 
           <div>
-            <label className={labelClass}>Email Aktif</label>
+            <div className="flex items-center justify-between mb-2">
+              <label className="block text-[12px] font-extrabold text-foreground">Email Aktif</label>
+              <span className="text-[10px] font-mono text-muted-foreground">
+                {formData.email.length}/{MEMBER_INPUT_LIMITS.emailMax}
+              </span>
+            </div>
             <input
               type="email"
               required
+              maxLength={MEMBER_INPUT_LIMITS.emailMax}
               value={formData.email}
               onChange={(e) => setFormData({ ...formData, email: e.target.value })}
               className={inputClass}

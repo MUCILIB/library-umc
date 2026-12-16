@@ -7,6 +7,7 @@ import Modal from "@/components/ui/modal";
 import { EmptyState } from "@/components/ui/empty-state";
 import { facultyApi, type Faculty } from "@/api/client";
 import { useToast } from "@/hooks/useToast";
+import { MEMBER_INPUT_LIMITS } from "@/lib/identityLabel";
 
 export default function FakultasSection() {
   const [faculties, setFaculties] = useState<Faculty[]>([]);
@@ -46,7 +47,17 @@ export default function FakultasSection() {
   };
 
   const handleSave = async () => {
-    if (!formData.name.trim()) { error("Nama fakultas wajib diisi"); return; }
+    const trimmedName = formData.name.trim();
+    const trimmedCode = formData.code.trim();
+    if (!trimmedName) { error("Nama fakultas wajib diisi"); return; }
+    if (trimmedName.length > MEMBER_INPUT_LIMITS.facultyMax) {
+      error(`Nama fakultas maksimal ${MEMBER_INPUT_LIMITS.facultyMax} karakter`);
+      return;
+    }
+    if (trimmedCode.length > MEMBER_INPUT_LIMITS.codeMax) {
+      error(`Kode fakultas maksimal ${MEMBER_INPUT_LIMITS.codeMax} karakter`);
+      return;
+    }
     setIsSubmitting(true);
     try {
       if (editing) {
@@ -168,9 +179,15 @@ export default function FakultasSection() {
       <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editing ? "Edit Fakultas" : "Tambah Fakultas"}>
         <div className="space-y-4 p-4">
           <div>
-            <label className="mb-1 block text-xs font-semibold text-foreground">Nama Fakultas *</label>
+            <div className="mb-1 flex items-center justify-between">
+              <label className="block text-xs font-semibold text-foreground">Nama Fakultas *</label>
+              <span className="text-[10px] font-mono text-muted-foreground">
+                {formData.name.length}/{MEMBER_INPUT_LIMITS.facultyMax}
+              </span>
+            </div>
             <input
               name="name"
+              maxLength={MEMBER_INPUT_LIMITS.facultyMax}
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               placeholder="Contoh: Fakultas Teknik"
@@ -178,9 +195,15 @@ export default function FakultasSection() {
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-foreground">Kode Fakultas</label>
+            <div className="mb-1 flex items-center justify-between">
+              <label className="block text-xs font-semibold text-foreground">Kode Fakultas</label>
+              <span className="text-[10px] font-mono text-muted-foreground">
+                {formData.code.length}/{MEMBER_INPUT_LIMITS.codeMax}
+              </span>
+            </div>
             <input
               name="code"
+              maxLength={MEMBER_INPUT_LIMITS.codeMax}
               value={formData.code}
               onChange={(e) => setFormData({ ...formData, code: e.target.value })}
               placeholder="Contoh: FT (opsional)"

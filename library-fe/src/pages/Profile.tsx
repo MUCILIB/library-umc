@@ -21,6 +21,7 @@ import { Settings, Mail, BookOpen, Clock, AlertCircle, Bookmark, CreditCard, Spa
 import type { AuthUser } from "@/types/auth";
 import { getUserAvatar } from "@/lib/avatar";
 import {
+  MEMBER_INPUT_LIMITS,
   getIdentityNumberLabel,
   getNumericIdentityToast,
   sanitizeNumericIdentity,
@@ -55,9 +56,15 @@ const validateField = (
     return 'Karakter seperti <, >, ;, ", \\, {, } tidak diperbolehkan.';
   }
 
-  if (name === "institution" || name === "originRegion" || name === "faculty") {
-    if (value.length > 100) {
-      return "Maksimal 100 karakter.";
+  if (name === "institution" || name === "originRegion") {
+    if (value.length > MEMBER_INPUT_LIMITS.institutionMax) {
+      return `Maksimal ${MEMBER_INPUT_LIMITS.institutionMax} karakter.`;
+    }
+  }
+
+  if (name === "faculty") {
+    if (value.length > MEMBER_INPUT_LIMITS.facultyMax) {
+      return `Fakultas maksimal ${MEMBER_INPUT_LIMITS.facultyMax} karakter.`;
     }
   }
 
@@ -65,17 +72,17 @@ const validateField = (
     if (!/^\d+$/.test(value)) {
       return `${identityLabel} hanya boleh berisi angka.`;
     }
-    if (value.length < 4) {
-      return `${identityLabel} minimal 4 digit angka.`;
+    if (value.length < MEMBER_INPUT_LIMITS.nimNidnMin) {
+      return `${identityLabel} minimal ${MEMBER_INPUT_LIMITS.nimNidnMin} digit angka.`;
     }
-    if (value.length > 30) {
-      return `${identityLabel} maksimal 30 digit angka.`;
+    if (value.length > MEMBER_INPUT_LIMITS.nimNidnMax) {
+      return `${identityLabel} maksimal ${MEMBER_INPUT_LIMITS.nimNidnMax} digit angka.`;
     }
   }
 
   if (name === "phone") {
-    if (value.length > 20) {
-      return "Nomor telepon maksimal 20 digit.";
+    if (value.length > MEMBER_INPUT_LIMITS.phoneMax) {
+      return `Nomor telepon maksimal ${MEMBER_INPUT_LIMITS.phoneMax} digit.`;
     }
     if (!/^[0-9+\-\s()]+$/.test(value)) {
       return "Nomor telepon hanya boleh berisi angka dan simbol (+, -, ()).";
@@ -1035,7 +1042,7 @@ const Profile = () => {
                               {activeIdentityLabel}
                             </label>
                             <span className="text-[10px] text-muted-foreground font-mono">
-                              {(formData.nimNidn || "").length}/30 (Min 4)
+                              {(formData.nimNidn || "").length}/{MEMBER_INPUT_LIMITS.nimNidnMax} (Min {MEMBER_INPUT_LIMITS.nimNidnMin})
                             </span>
                           </div>
                           <input
@@ -1043,10 +1050,13 @@ const Profile = () => {
                             type="text"
                             inputMode="numeric"
                             pattern="[0-9]*"
-                            maxLength={30}
+                            maxLength={MEMBER_INPUT_LIMITS.nimNidnMax}
                             value={formData.nimNidn || ""}
                             onChange={(e) => {
-                              const { digits, hadInvalidChars } = sanitizeNumericIdentity(e.target.value);
+                              const { digits, hadInvalidChars } = sanitizeNumericIdentity(
+                                e.target.value,
+                                MEMBER_INPUT_LIMITS.nimNidnMax
+                              );
                               if (hadInvalidChars) {
                                 const msg = getNumericIdentityToast(activeIdentityLabel);
                                 error(msg.title, msg.description);
@@ -1078,12 +1088,12 @@ const Profile = () => {
                               Fakultas
                             </label>
                             <span className="text-[10px] text-muted-foreground font-mono">
-                              {(formData.faculty || "").length}/100
+                              {(formData.faculty || "").length}/{MEMBER_INPUT_LIMITS.facultyMax}
                             </span>
                           </div>
                           <input
                             type="text"
-                            maxLength={100}
+                            maxLength={MEMBER_INPUT_LIMITS.facultyMax}
                             value={formData.faculty || ""}
                             onChange={(e) =>
                               handleInputChange("faculty", e.target.value)

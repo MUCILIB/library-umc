@@ -202,6 +202,10 @@ describe("Profile Page - NIM/NIDN Conditional Label & Numeric Validation", () =>
 
     const nimInput = screen.getByDisplayValue("230511001");
     expect(nimInput).toHaveAttribute("inputMode", "numeric");
+    expect(nimInput).toHaveAttribute("maxLength", "20");
+
+    const facultyInput = screen.getByDisplayValue("Fakultas Teknik");
+    expect(facultyInput).toHaveAttribute("maxLength", "80");
 
     fireEvent.change(nimInput, { target: { value: "230511-ABC!99" } });
     expect(nimInput).toHaveValue("23051199");
@@ -209,6 +213,10 @@ describe("Profile Page - NIM/NIDN Conditional Label & Numeric Validation", () =>
       "Format NIM Tidak Valid",
       "NIM hanya boleh berisi angka. Huruf dan simbol tidak diperbolehkan."
     );
+
+    // Input melebihi 20 digit otomatis dipotong ke batas maksimum 20 digit
+    fireEvent.change(nimInput, { target: { value: "1".repeat(28) } });
+    expect(nimInput).toHaveValue("1".repeat(20));
   });
 
   it("menampilkan label NIDN untuk dosen dan staf", async () => {

@@ -276,21 +276,21 @@ export default function ReturnConfirmationPage() {
                 Data Peminjam
               </h3>
               <div className="space-y-2 text-xs">
-                <div className="flex justify-between py-1 border-b border-border/50">
-                  <span className="text-muted-foreground">Nama Anggota</span>
-                  <span className="font-semibold text-foreground">
+                <div className="flex justify-between gap-3 py-1 border-b border-border/50">
+                  <span className="text-muted-foreground shrink-0">Nama Anggota</span>
+                  <span className="font-semibold text-foreground text-right min-w-0 break-words [overflow-wrap:anywhere]">
                     {member?.name || (loan as any).userName || "Nama Member"}
                   </span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-border/50">
-                  <span className="text-muted-foreground">Nomor Anggota / NIM</span>
-                  <span className="font-mono text-foreground">
+                <div className="flex justify-between gap-3 py-1 border-b border-border/50">
+                  <span className="text-muted-foreground shrink-0">Nomor Anggota / NIM</span>
+                  <span className="font-mono text-foreground text-right min-w-0 break-all">
                     {member?.memberNo || member?.nim || member?.nidn || "-"}
                   </span>
                 </div>
-                <div className="flex justify-between py-1">
-                  <span className="text-muted-foreground">Program Studi / Instansi</span>
-                  <span className="text-foreground">
+                <div className="flex justify-between gap-3 py-1">
+                  <span className="text-muted-foreground shrink-0">Program Studi / Instansi</span>
+                  <span className="text-foreground text-right min-w-0 break-words [overflow-wrap:anywhere]">
                     {member?.studyProgram || "Universitas Muhammadiyah Cirebon"}
                   </span>
                 </div>
@@ -358,17 +358,17 @@ export default function ReturnConfirmationPage() {
                   <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">
                     Bentuk Fisik Resi Pengembalian
                   </p>
-                  <div className="flex justify-between items-center py-1 border-b border-border/50">
-                    <span className="text-muted-foreground">Peminjam:</span>
-                    <span className="font-bold text-foreground">{currentReceiptData?.borrowerName}</span>
+                  <div className="flex justify-between items-start gap-3 py-1 border-b border-border/50">
+                    <span className="text-muted-foreground shrink-0">Peminjam:</span>
+                    <span className="font-bold text-foreground text-right min-w-0 break-words [overflow-wrap:anywhere]">{currentReceiptData?.borrowerName}</span>
                   </div>
-                  <div className="flex justify-between items-center py-1 border-b border-border/50">
-                    <span className="text-muted-foreground">NIM/ID:</span>
-                    <span className="font-mono font-semibold">{currentReceiptData?.borrowerCode}</span>
+                  <div className="flex justify-between items-start gap-3 py-1 border-b border-border/50">
+                    <span className="text-muted-foreground shrink-0">NIM/ID:</span>
+                    <span className="font-mono font-semibold text-right min-w-0 break-all">{currentReceiptData?.borrowerCode}</span>
                   </div>
-                  <div className="flex justify-between items-center py-1 border-b border-border/50">
-                    <span className="text-muted-foreground font-semibold">Fakultas:</span>
-                    <span className="font-bold text-foreground">{currentReceiptData?.borrowerFaculty || "-"}</span>
+                  <div className="flex justify-between items-start gap-3 py-1 border-b border-border/50">
+                    <span className="text-muted-foreground font-semibold shrink-0">Fakultas:</span>
+                    <span className="font-bold text-foreground text-right min-w-0 break-words [overflow-wrap:anywhere]">{currentReceiptData?.borrowerFaculty || "-"}</span>
                   </div>
                   <div className="flex justify-between items-center py-1 border-b border-border/50">
                     <span className="text-muted-foreground">Bahan Pustaka:</span>
@@ -608,7 +608,7 @@ export default function ReturnConfirmationPage() {
           </div>
 
           {/* Receipt Preview */}
-          <div className="max-h-[48vh] overflow-y-auto p-2 sm:p-3 rounded-xl bg-muted/30 border border-border/70 flex justify-center">
+          <div className="max-h-[48vh] overflow-y-auto p-2 sm:p-3 rounded-xl bg-muted/30 border border-border/70 flex justify-center items-start">
             {currentReceiptData && <ReturnReceiptCard data={currentReceiptData} className="shadow-none border-dashed" />}
           </div>
 

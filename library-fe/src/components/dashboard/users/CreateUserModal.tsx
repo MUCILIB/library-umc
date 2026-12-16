@@ -10,6 +10,7 @@ import {
 import type { Role } from "@/api/client";
 import { useToast } from "@/hooks/useToast";
 import {
+  MEMBER_INPUT_LIMITS,
   getIdentityNumberLabel,
   getNumericIdentityToast,
   sanitizeNumericIdentity,
@@ -58,12 +59,18 @@ export function CreateUserModal({
       <form onSubmit={onSubmit} className="space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div className="sm:col-span-2 space-y-1">
-            <label className="text-xs font-bold text-foreground">
-              Nama Lengkap <span className="text-destructive">*</span>
-            </label>
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-bold text-foreground">
+                Nama Lengkap <span className="text-destructive">*</span>
+              </label>
+              <span className="text-[10px] font-mono text-muted-foreground">
+                {form.name.length}/{MEMBER_INPUT_LIMITS.nameMax}
+              </span>
+            </div>
             <input
               type="text"
               required
+              maxLength={MEMBER_INPUT_LIMITS.nameMax}
               placeholder="Contoh: Muhammad Rizqi Fauzan"
               value={form.name}
               onChange={(e) =>
@@ -74,12 +81,18 @@ export function CreateUserModal({
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-bold text-foreground">
-              Email Kampus <span className="text-destructive">*</span>
-            </label>
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-bold text-foreground">
+                Email Kampus <span className="text-destructive">*</span>
+              </label>
+              <span className="text-[10px] font-mono text-muted-foreground">
+                {form.email.length}/{MEMBER_INPUT_LIMITS.emailMax}
+              </span>
+            </div>
             <input
               type="email"
               required
+              maxLength={MEMBER_INPUT_LIMITS.emailMax}
               placeholder="user@umc.ac.id"
               value={form.email}
               onChange={(e) =>
@@ -95,6 +108,7 @@ export function CreateUserModal({
             </label>
             <input
               type="password"
+              maxLength={MEMBER_INPUT_LIMITS.passwordMax}
               placeholder="Default: Password123!"
               value={form.password || ""}
               onChange={(e) =>
@@ -142,33 +156,48 @@ export function CreateUserModal({
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-bold text-foreground">
-              {identityLabel} <span className="text-muted-foreground font-normal">(opsional)</span>
-            </label>
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-bold text-foreground">
+                {identityLabel} <span className="text-muted-foreground font-normal">(opsional)</span>
+              </label>
+              <span className="text-[10px] font-mono text-muted-foreground">
+                {(form.nimNidn || "").length}/{MEMBER_INPUT_LIMITS.nimNidnMax}
+              </span>
+            </div>
             <input
               type="text"
               inputMode="numeric"
               pattern="[0-9]*"
+              maxLength={MEMBER_INPUT_LIMITS.nimNidnMax}
               placeholder={identityLabel === "NIDN" ? "0412345678" : "202101001"}
               value={form.nimNidn || ""}
               onChange={(e) => {
-                const { digits, hadInvalidChars } = sanitizeNumericIdentity(e.target.value);
+                const { digits, hadInvalidChars } = sanitizeNumericIdentity(
+                  e.target.value,
+                  MEMBER_INPUT_LIMITS.nimNidnMax
+                );
                 if (hadInvalidChars) {
                   const msg = getNumericIdentityToast(identityLabel);
                   showErrorToast(msg.title, msg.description);
                 }
                 onFormChange({ ...form, nimNidn: digits });
               }}
-              className="w-full px-3 py-2 bg-muted/40 border border-border rounded-xl text-xs text-foreground placeholder:text-muted-foreground outline-hidden focus:border-primary transition-colors"
+              className="w-full px-3 py-2 bg-muted/40 border border-border rounded-xl text-xs font-mono text-foreground placeholder:text-muted-foreground outline-hidden focus:border-primary transition-colors"
             />
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-bold text-foreground">
-              Fakultas / Unit <span className="text-muted-foreground font-normal">(opsional)</span>
-            </label>
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-bold text-foreground">
+                Fakultas / Unit <span className="text-muted-foreground font-normal">(opsional)</span>
+              </label>
+              <span className="text-[10px] font-mono text-muted-foreground">
+                {(form.faculty || "").length}/{MEMBER_INPUT_LIMITS.facultyMax}
+              </span>
+            </div>
             <input
               type="text"
+              maxLength={MEMBER_INPUT_LIMITS.facultyMax}
               placeholder="Fakultas Teknik / Perpustakaan"
               value={form.faculty || ""}
               onChange={(e) =>
@@ -179,11 +208,17 @@ export function CreateUserModal({
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-bold text-foreground">
-              Nomor Telepon / WhatsApp <span className="text-muted-foreground font-normal">(opsional)</span>
-            </label>
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-bold text-foreground">
+                Nomor Telepon / WhatsApp <span className="text-muted-foreground font-normal">(opsional)</span>
+              </label>
+              <span className="text-[10px] font-mono text-muted-foreground">
+                {(form.phone || "").length}/{MEMBER_INPUT_LIMITS.phoneMax}
+              </span>
+            </div>
             <input
               type="tel"
+              maxLength={MEMBER_INPUT_LIMITS.phoneMax}
               placeholder="08123456789"
               value={form.phone || ""}
               onChange={(e) =>

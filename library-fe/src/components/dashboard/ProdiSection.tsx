@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/select";
 import { facultyApi, studyProgramApi, type Faculty, type StudyProgram } from "@/api/client";
 import { useToast } from "@/hooks/useToast";
+import { MEMBER_INPUT_LIMITS } from "@/lib/identityLabel";
 
 export default function ProdiSection() {
   const [programs, setPrograms] = useState<StudyProgram[]>([]);
@@ -66,7 +67,17 @@ export default function ProdiSection() {
   };
 
   const handleSave = async () => {
-    if (!formData.name.trim()) { error("Nama program studi wajib diisi"); return; }
+    const trimmedName = formData.name.trim();
+    const trimmedCode = formData.code.trim();
+    if (!trimmedName) { error("Nama program studi wajib diisi"); return; }
+    if (trimmedName.length > MEMBER_INPUT_LIMITS.studyProgramMax) {
+      error(`Nama program studi maksimal ${MEMBER_INPUT_LIMITS.studyProgramMax} karakter`);
+      return;
+    }
+    if (trimmedCode.length > MEMBER_INPUT_LIMITS.codeMax) {
+      error(`Kode program studi maksimal ${MEMBER_INPUT_LIMITS.codeMax} karakter`);
+      return;
+    }
     if (!formData.facultyId) { error("Pilih fakultas"); return; }
     setIsSubmitting(true);
     try {
@@ -188,12 +199,33 @@ export default function ProdiSection() {
       <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editing ? "Edit Program Studi" : "Tambah Program Studi"}>
         <div className="space-y-4 p-4">
           <div>
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">Nama Program Studi *</label>
-            <input value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="w-full rounded-lg border border-border px-3 py-2 text-sm bg-background" />
+            <div className="mb-1 flex items-center justify-between">
+              <label className="block text-xs font-medium text-muted-foreground">Nama Program Studi *</label>
+              <span className="text-[10px] font-mono text-muted-foreground">
+                {formData.name.length}/{MEMBER_INPUT_LIMITS.studyProgramMax}
+              </span>
+            </div>
+            <input
+              maxLength={MEMBER_INPUT_LIMITS.studyProgramMax}
+              value={formData.name}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              className="w-full rounded-lg border border-border px-3 py-2 text-sm bg-background"
+            />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">Kode</label>
-            <input value={formData.code} onChange={(e) => setFormData({ ...formData, code: e.target.value })} placeholder="Opsional" className="w-full rounded-lg border border-border px-3 py-2 text-sm bg-background" />
+            <div className="mb-1 flex items-center justify-between">
+              <label className="block text-xs font-medium text-muted-foreground">Kode</label>
+              <span className="text-[10px] font-mono text-muted-foreground">
+                {formData.code.length}/{MEMBER_INPUT_LIMITS.codeMax}
+              </span>
+            </div>
+            <input
+              maxLength={MEMBER_INPUT_LIMITS.codeMax}
+              value={formData.code}
+              onChange={(e) => setFormData({ ...formData, code: e.target.value })}
+              placeholder="Opsional"
+              className="w-full rounded-lg border border-border px-3 py-2 text-sm bg-background"
+            />
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-muted-foreground">Fakultas *</label>
