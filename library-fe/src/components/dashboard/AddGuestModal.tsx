@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { X, Mail, Info, User, GraduationCap, Building2, FileText, Phone } from "lucide-react";
 import { API_BASE_URL } from "@/utils/api-config";
+import { MEMBER_INPUT_LIMITS } from "@/lib/identityLabel";
 import {
   Select,
   SelectContent,
@@ -215,6 +216,7 @@ export default function AddGuestModal({ isOpen, onClose, onRefresh }: AddGuestMo
                   type="email"
                   required
                   autoFocus
+                  maxLength={MEMBER_INPUT_LIMITS.emailMax}
                   value={email}
                   onChange={(e) => { setEmail(e.target.value); setErrorMsg(""); }}
                   placeholder="contoh: mahasiswa@umc.ac.id"
@@ -233,6 +235,7 @@ export default function AddGuestModal({ isOpen, onClose, onRefresh }: AddGuestMo
                   <input
                     type="text"
                     required
+                    maxLength={MEMBER_INPUT_LIMITS.nameMax}
                     value={fullName}
                     onChange={(e) => { setFullName(e.target.value); setErrorMsg(""); }}
                     placeholder="Nama lengkap pengunjung"
@@ -303,6 +306,7 @@ export default function AddGuestModal({ isOpen, onClose, onRefresh }: AddGuestMo
                   </label>
                   <input
                     type="text"
+                    maxLength={MEMBER_INPUT_LIMITS.institutionMax}
                     value={institution}
                     onChange={(e) => setInstitution(e.target.value)}
                     placeholder="UMC / Instansi lain"
@@ -318,6 +322,7 @@ export default function AddGuestModal({ isOpen, onClose, onRefresh }: AddGuestMo
                     <Phone size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
                     <input
                       type="text"
+                      maxLength={MEMBER_INPUT_LIMITS.phoneMax}
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="08xxxxxxxxxx"
@@ -335,6 +340,7 @@ export default function AddGuestModal({ isOpen, onClose, onRefresh }: AddGuestMo
                   <FileText size={15} className="absolute left-3.5 top-3 text-muted-foreground" />
                   <textarea
                     rows={2}
+                    maxLength={MEMBER_INPUT_LIMITS.guestPurposeMax}
                     value={purpose}
                     onChange={(e) => setPurpose(e.target.value)}
                     placeholder="Membaca buku, mengerjakan tugas, referensi skripsi..."

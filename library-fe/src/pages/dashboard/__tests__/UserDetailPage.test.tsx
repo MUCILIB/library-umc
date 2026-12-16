@@ -160,4 +160,42 @@ describe("UserDetailPage", () => {
       expect(mockSuccessToast).toHaveBeenCalled();
     });
   });
+
+  it("menerapkan batas maxLength pada input edit detail user dan membatasi NIM hingga 20 digit", async () => {
+    renderPage();
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /Edit Detail User/i })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Edit Detail User/i }));
+
+    const nameInput = screen.getByLabelText("Nama Lengkap *");
+    const nimInput = screen.getByLabelText("NIM");
+    const facultyInput = screen.getByLabelText("Fakultas");
+    const prodiInput = screen.getByLabelText("Program Studi");
+    const phoneInput = screen.getByLabelText("No. Telepon / WhatsApp");
+    const addressInput = screen.getByLabelText("Alamat Lengkap");
+
+    expect(nameInput).toHaveAttribute("maxLength", "100");
+    expect(nimInput).toHaveAttribute("maxLength", "20");
+    expect(facultyInput).toHaveAttribute("maxLength", "80");
+    expect(prodiInput).toHaveAttribute("maxLength", "80");
+    expect(phoneInput).toHaveAttribute("maxLength", "20");
+    expect(addressInput).toHaveAttribute("maxLength", "255");
+
+    // Paste angka lebih dari 20 digit akan dipotong otomatis ke 20 digit
+    fireEvent.change(nimInput, { target: { value: "9".repeat(30) } });
+    expect(nimInput).toHaveValue("9".repeat(20));
+
+    // Fakultas melebihi 80 karakter ditolak saat submit
+    fireEvent.change(facultyInput, { target: { value: "F".repeat(85) } });
+    fireEvent.click(screen.getByRole("button", { name: /Simpan Perubahan/i }));
+
+    expect(mockErrorToast).toHaveBeenCalledWith(
+      "Validasi Gagal",
+      "Fakultas maksimal 80 karakter."
+    );
+    expect(usersManagementService.updateUserDetail).not.toHaveBeenCalled();
+  });
 });

@@ -157,7 +157,7 @@ export const ReturnReceiptCard: React.FC<ReturnReceiptCardProps> = ({
 
   return (
     <div
-      className={`w-full max-w-[360px] mx-auto bg-amber-50/70 dark:bg-zinc-900 border-2 border-dashed border-slate-300 dark:border-zinc-700 p-5 rounded-2xl shadow-sm text-foreground font-mono text-[11px] leading-relaxed transition-all select-none ${className}`}
+      className={`w-full max-w-[360px] h-fit shrink-0 mx-auto bg-amber-50/70 dark:bg-zinc-900 border-2 border-dashed border-slate-300 dark:border-zinc-700 p-5 rounded-2xl shadow-sm text-foreground font-mono text-[11px] leading-relaxed transition-all select-none ${className}`}
       data-testid="return-receipt-card"
     >
       {/* Receipt Perforation Top Visual */}
@@ -190,31 +190,31 @@ export const ReturnReceiptCard: React.FC<ReturnReceiptCardProps> = ({
           Peminjam
         </div>
         <div className="flex justify-between items-start gap-2">
-          <span className="text-muted-foreground">Nama:</span>
-          <span className="font-bold text-right text-foreground">{data.borrowerName}</span>
+          <span className="text-muted-foreground shrink-0">Nama:</span>
+          <span className="font-bold text-right text-foreground min-w-0 break-words [overflow-wrap:anywhere]">{data.borrowerName}</span>
         </div>
         <div className="flex justify-between items-start gap-2">
-          <span className="text-muted-foreground">NIM/ID:</span>
-          <span className="font-semibold text-right">{data.borrowerCode}</span>
+          <span className="text-muted-foreground shrink-0">NIM/ID:</span>
+          <span className="font-semibold text-right min-w-0 break-all">{data.borrowerCode}</span>
         </div>
         <div className="flex justify-between items-start gap-2">
-          <span className="text-muted-foreground">Kategori:</span>
-          <span className="text-right">{data.borrowerType || "Mahasiswa"}</span>
+          <span className="text-muted-foreground shrink-0">Kategori:</span>
+          <span className="text-right min-w-0 break-words [overflow-wrap:anywhere]">{data.borrowerType || "Mahasiswa"}</span>
         </div>
         <div className="flex justify-between items-start gap-2">
-          <span className="text-muted-foreground font-semibold">Fakultas:</span>
-          <span className="font-bold text-right text-foreground">{data.borrowerFaculty || "-"}</span>
+          <span className="text-muted-foreground font-semibold shrink-0">Fakultas:</span>
+          <span className="font-bold text-right text-foreground min-w-0 break-words [overflow-wrap:anywhere]">{data.borrowerFaculty || "-"}</span>
         </div>
         {data.borrowerStudyProgram && (
           <div className="flex justify-between items-start gap-2">
-            <span className="text-muted-foreground">Prodi:</span>
-            <span className="text-right">{data.borrowerStudyProgram}</span>
+            <span className="text-muted-foreground shrink-0">Prodi:</span>
+            <span className="text-right min-w-0 break-words [overflow-wrap:anywhere]">{data.borrowerStudyProgram}</span>
           </div>
         )}
         {data.borrowerInstitution && (
           <div className="flex justify-between items-start gap-2">
-            <span className="text-muted-foreground">Institusi:</span>
-            <span className="text-right">{data.borrowerInstitution}</span>
+            <span className="text-muted-foreground shrink-0">Institusi:</span>
+            <span className="text-right min-w-0 break-words [overflow-wrap:anywhere]">{data.borrowerInstitution}</span>
           </div>
         )}
       </div>
@@ -351,7 +351,7 @@ export const ReturnReceiptModal: React.FC<ReturnReceiptModalProps> = ({
     >
       <div className="space-y-4">
         {/* Receipt Content Preview */}
-        <div className="max-h-[60vh] overflow-y-auto py-2 px-1 flex justify-center">
+        <div className="max-h-[62vh] overflow-y-auto py-3 px-2 flex justify-center items-start">
           <ReturnReceiptCard
             data={fullData}
             onResolvedSignatureDataUrl={setResolvedSignatureDataUrl}

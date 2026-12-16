@@ -793,16 +793,16 @@ export default function LoansSection({ searchTerm, onSearchChange }: LoansSectio
 
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
                       {/* Detail Bahan Pustaka */}
-                      <div className="lg:col-span-7 rounded-xl border border-border/70 bg-muted/10 p-4 space-y-3">
+                      <div className="lg:col-span-7 min-w-0 overflow-hidden rounded-xl border border-border/70 bg-muted/10 p-4 space-y-3">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-1">
                               Bahan Pustaka yang Dipesan
                             </span>
-                            <h4 className="font-bold text-foreground text-sm sm:text-base leading-snug">
+                            <h4 className="font-bold text-foreground text-sm sm:text-base leading-snug break-words [overflow-wrap:anywhere]">
                               {res.bibliography?.title || "Judul tidak tersedia"}
                             </h4>
-                            <p className="text-xs text-muted-foreground font-medium mt-0.5">
+                            <p className="text-xs text-muted-foreground font-medium mt-0.5 break-words [overflow-wrap:anywhere]">
                               {res.bibliography?.author || "Penulis tidak tersedia"}
                             </p>
                           </div>
@@ -812,21 +812,21 @@ export default function LoansSection({ searchTerm, onSearchChange }: LoansSectio
                         </div>
 
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2.5 border-t border-border/50 text-xs">
-                          <div>
+                          <div className="min-w-0">
                             <span className="text-[10px] font-medium text-muted-foreground block">ISBN / ISSN</span>
-                            <span className="font-mono font-semibold text-foreground">
+                            <span className="font-mono font-semibold text-foreground block break-all">
                               {res.bibliography?.isbnIssn || res.bibliography?.isbn || "-"}
                             </span>
                           </div>
-                          <div>
+                          <div className="min-w-0">
                             <span className="text-[10px] font-medium text-muted-foreground block">Nomor Panggil</span>
-                            <span className="font-mono font-semibold text-foreground">
+                            <span className="font-mono font-semibold text-foreground block break-words [overflow-wrap:anywhere]">
                               {res.bibliography?.callNumber || res.bibliography?.classification || "-"}
                             </span>
                           </div>
-                          <div>
+                          <div className="min-w-0">
                             <span className="text-[10px] font-medium text-muted-foreground block">Penerbit &amp; Tahun</span>
-                            <span className="font-medium text-foreground">
+                            <span className="font-medium text-foreground block break-words [overflow-wrap:anywhere]">
                               {[
                                 res.bibliography?.publisher,
                                 res.bibliography?.publicationYear ?? res.bibliography?.publishYear,
@@ -835,9 +835,9 @@ export default function LoansSection({ searchTerm, onSearchChange }: LoansSectio
                                 .join(" • ") || "-"}
                             </span>
                           </div>
-                          <div>
+                          <div className="min-w-0">
                             <span className="text-[10px] font-medium text-muted-foreground block">Ketersediaan Stok</span>
-                            <span className="font-semibold text-amber-700 dark:text-amber-400">
+                            <span className="font-semibold text-amber-700 dark:text-amber-400 block break-words">
                               {res.bibliography?.availableItems ?? res.bibliography?.stock ?? 0} /{" "}
                               {res.bibliography?.totalItems ?? 0} tersedia
                             </span>
@@ -846,34 +846,34 @@ export default function LoansSection({ searchTerm, onSearchChange }: LoansSectio
                       </div>
 
                       {/* Detail Pemustaka */}
-                      <div className="lg:col-span-5 rounded-xl border border-border/70 bg-muted/20 p-4 space-y-3">
-                        <div>
+                      <div className="lg:col-span-5 min-w-0 overflow-hidden rounded-xl border border-border/70 bg-muted/20 p-4 space-y-3">
+                        <div className="min-w-0">
                           <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-1">
                             Identitas Pemustaka
                           </span>
-                          <h4 className="font-bold text-foreground text-sm leading-snug">
+                          <h4 className="font-bold text-foreground text-sm leading-snug break-words [overflow-wrap:anywhere]">
                             {res.member?.user?.name || "Nama tidak tersedia"}
                           </h4>
                         </div>
-                        <div className="grid grid-cols-2 gap-2.5 pt-2.5 border-t border-border/50 text-xs">
-                          <div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2.5 border-t border-border/50 text-xs">
+                          <div className="min-w-0">
                             <span className="text-[10px] font-medium text-muted-foreground block">NIM / NIDN</span>
-                            <span className="font-mono font-semibold text-foreground">
+                            <span className="font-mono font-semibold text-foreground block break-all">
                               {res.member?.nimNidn || "-"}
                             </span>
                           </div>
-                          <div>
+                          <div className="min-w-0">
                             <span className="text-[10px] font-medium text-muted-foreground block">No. Kartu Anggota</span>
-                            <span className="font-mono font-semibold text-foreground">
+                            <span className="font-mono font-semibold text-foreground block break-all">
                               {res.member?.cardNumber || "-"}
                             </span>
                           </div>
                           {(res.member?.faculty || res.member?.studyProgram) && (
-                            <div className="col-span-2">
+                            <div className="sm:col-span-2 min-w-0">
                               <span className="text-[10px] font-medium text-muted-foreground block">
                                 Fakultas &amp; Program Studi
                               </span>
-                              <span className="font-medium text-foreground">
+                              <span className="font-medium text-foreground block break-words [overflow-wrap:anywhere]">
                                 {[res.member?.faculty, res.member?.studyProgram]
                                   .filter(Boolean)
                                   .join(" • ")}
@@ -933,42 +933,42 @@ export default function LoansSection({ searchTerm, onSearchChange }: LoansSectio
                   {/* 2-Column Grid: Detail Bahan Pustaka & Detail Pemustaka */}
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
                     {/* Kolom 1: Detail Buku (Bahan Pustaka) */}
-                    <div className="lg:col-span-7 rounded-xl border border-border/70 bg-muted/10 p-4 space-y-3">
-                      <div>
+                    <div className="lg:col-span-7 min-w-0 overflow-hidden rounded-xl border border-border/70 bg-muted/10 p-4 space-y-3">
+                      <div className="min-w-0">
                         <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-1">
                           Bahan Pustaka (Buku)
                         </span>
-                        <h4 className="font-bold text-foreground text-sm sm:text-base leading-snug">
+                        <h4 className="font-bold text-foreground text-sm sm:text-base leading-snug break-words [overflow-wrap:anywhere]">
                           {loan.item?.bibliography?.title || loan.bibliographyTitle || "Judul tidak tersedia"}
                         </h4>
-                        <p className="text-xs text-muted-foreground font-medium mt-0.5">
+                        <p className="text-xs text-muted-foreground font-medium mt-0.5 break-words [overflow-wrap:anywhere]">
                           {loan.item?.bibliography?.author || loan.item?.bibliography?.sor || "Pengarang tidak tertera"}
                         </p>
                       </div>
 
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-2.5 border-t border-border/50 text-xs">
-                        <div>
+                        <div className="min-w-0">
                           <span className="text-[10px] font-medium text-muted-foreground block">No. Eksemplar / Barcode</span>
-                          <span className="font-mono font-semibold text-foreground">
+                          <span className="font-mono font-semibold text-foreground block break-all">
                             {loan.item?.itemCode || loan.item?.barcode || loan.itemCode || "-"}
                           </span>
                         </div>
-                        <div>
+                        <div className="min-w-0">
                           <span className="text-[10px] font-medium text-muted-foreground block">Nomor Panggil (Call No.)</span>
-                          <span className="font-mono font-semibold text-foreground">
+                          <span className="font-mono font-semibold text-foreground block break-words [overflow-wrap:anywhere]">
                             {loan.item?.callNumber || loan.item?.bibliography?.callNumber || loan.item?.bibliography?.classification || "-"}
                           </span>
                         </div>
-                        <div>
+                        <div className="min-w-0">
                           <span className="text-[10px] font-medium text-muted-foreground block">Lokasi Rak</span>
-                          <span className="font-medium text-foreground">
+                          <span className="font-medium text-foreground block break-words [overflow-wrap:anywhere]">
                             {loan.item?.location?.name || "-"}
                           </span>
                         </div>
                         {loan.item?.bibliography?.publisher && (
-                          <div className="col-span-2 sm:col-span-3">
+                          <div className="col-span-2 sm:col-span-3 min-w-0">
                             <span className="text-[10px] font-medium text-muted-foreground block">Penerbit &amp; Tahun</span>
-                            <span className="font-medium text-foreground">
+                            <span className="font-medium text-foreground block break-words [overflow-wrap:anywhere]">
                               {[loan.item?.bibliography?.publisher, loan.item?.bibliography?.publishYear].filter(Boolean).join(" • ")}
                             </span>
                           </div>
@@ -977,44 +977,44 @@ export default function LoansSection({ searchTerm, onSearchChange }: LoansSectio
                     </div>
 
                     {/* Kolom 2: Detail Pemustaka (Peminjam) */}
-                    <div className="lg:col-span-5 rounded-xl border border-border/70 bg-muted/20 p-4 space-y-3">
+                    <div className="lg:col-span-5 min-w-0 overflow-hidden rounded-xl border border-border/70 bg-muted/20 p-4 space-y-3">
                       <div className="flex items-start justify-between gap-2">
-                        <div>
+                        <div className="min-w-0">
                           <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-1">
                             Identitas Pemustaka
                           </span>
-                          <h4 className="font-bold text-foreground text-sm leading-snug">
+                          <h4 className="font-bold text-foreground text-sm leading-snug break-words [overflow-wrap:anywhere]">
                             {loan.member?.user?.name || loan.memberName || "Nama tidak tersedia"}
                           </h4>
                         </div>
-                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-background text-foreground border border-border">
+                        <span className="shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded bg-background text-foreground border border-border">
                           {getBorrowerType(loan)}
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2.5 pt-2.5 border-t border-border/50 text-xs">
-                        <div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2.5 border-t border-border/50 text-xs">
+                        <div className="min-w-0">
                           <span className="text-[10px] font-medium text-muted-foreground block">NIM / NIDN</span>
-                          <span className="font-mono font-semibold text-foreground">
+                          <span className="font-mono font-semibold text-foreground block break-all">
                             {loan.member?.nimNidn || "-"}
                           </span>
                         </div>
-                        <div>
+                        <div className="min-w-0">
                           <span className="text-[10px] font-medium text-muted-foreground block">No. Kartu Anggota</span>
-                          <span className="font-mono font-semibold text-foreground">
+                          <span className="font-mono font-semibold text-foreground block break-all">
                             {loan.member?.cardNumber || "-"}
                           </span>
                         </div>
-                        <div className="col-span-2">
+                        <div className="sm:col-span-2 min-w-0">
                           <span className="text-[10px] font-medium text-muted-foreground block">Fakultas &amp; Program Studi</span>
-                          <span className="font-medium text-foreground">
+                          <span className="font-medium text-foreground block break-words [overflow-wrap:anywhere]">
                             {[loan.member?.faculty, loan.member?.studyProgram].filter(Boolean).join(" • ") || "-"}
                           </span>
                         </div>
                         {(loan.member?.user?.email || loan.member?.phone) && (
-                          <div className="col-span-2">
+                          <div className="sm:col-span-2 min-w-0">
                             <span className="text-[10px] font-medium text-muted-foreground block">Kontak</span>
-                            <span className="font-medium text-muted-foreground truncate block">
+                            <span className="font-medium text-muted-foreground block break-words [overflow-wrap:anywhere]">
                               {[loan.member?.user?.email, loan.member?.phone].filter(Boolean).join(" / ")}
                             </span>
                           </div>
@@ -1059,7 +1059,7 @@ export default function LoansSection({ searchTerm, onSearchChange }: LoansSectio
                   {(loan.notes || loan.purpose) && (
                     <div className="p-2.5 rounded-lg bg-muted/30 border border-border/50 text-xs">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">Catatan Pemustaka:</span>
-                      <p className="text-foreground mt-0.5 font-medium">{loan.notes || loan.purpose}</p>
+                      <p className="text-foreground mt-0.5 font-medium break-words [overflow-wrap:anywhere]">{loan.notes || loan.purpose}</p>
                     </div>
                   )}
 

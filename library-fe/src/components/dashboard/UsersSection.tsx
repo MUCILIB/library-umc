@@ -20,6 +20,7 @@ import { DeleteUserModal } from "./users/DeleteUserModal";
 import { ImportUserModal } from "./users/ImportUserModal";
 import { EditCardExpiryModal } from "./users/EditCardExpiryModal";
 import { IssueCardModal } from "./users/IssueCardModal";
+import { MEMBER_INPUT_LIMITS, getIdentityNumberLabel } from "@/lib/identityLabel";
 
 const ALL_COLUMNS: ColumnDef[] = [
   { key: "user", label: "User" },
@@ -129,21 +130,54 @@ export default function UsersSection() {
 
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!createForm.name.trim() || !createForm.email.trim()) {
+    const trimmedName = createForm.name.trim();
+    const trimmedEmail = createForm.email.trim();
+    const trimmedNim = createForm.nimNidn?.trim() || "";
+    const trimmedFaculty = createForm.faculty?.trim() || "";
+    const trimmedPhone = createForm.phone?.trim() || "";
+    const identityLabel = getIdentityNumberLabel(createForm.role);
+
+    if (!trimmedName || !trimmedEmail) {
       showErrorToast("Validasi Gagal", "Nama lengkap dan email wajib diisi.");
+      return;
+    }
+    if (trimmedName.length < MEMBER_INPUT_LIMITS.nameMin || trimmedName.length > MEMBER_INPUT_LIMITS.nameMax) {
+      showErrorToast("Validasi Gagal", `Nama lengkap harus ${MEMBER_INPUT_LIMITS.nameMin}–${MEMBER_INPUT_LIMITS.nameMax} karakter.`);
+      return;
+    }
+    if (trimmedEmail.length > MEMBER_INPUT_LIMITS.emailMax) {
+      showErrorToast("Validasi Gagal", `Email maksimal ${MEMBER_INPUT_LIMITS.emailMax} karakter.`);
+      return;
+    }
+    if (trimmedNim) {
+      if (!/^\d+$/.test(trimmedNim)) {
+        showErrorToast("Validasi Gagal", `${identityLabel} hanya boleh berisi angka.`);
+        return;
+      }
+      if (trimmedNim.length < MEMBER_INPUT_LIMITS.nimNidnMin || trimmedNim.length > MEMBER_INPUT_LIMITS.nimNidnMax) {
+        showErrorToast("Validasi Gagal", `${identityLabel} harus ${MEMBER_INPUT_LIMITS.nimNidnMin}–${MEMBER_INPUT_LIMITS.nimNidnMax} digit angka.`);
+        return;
+      }
+    }
+    if (trimmedFaculty.length > MEMBER_INPUT_LIMITS.facultyMax) {
+      showErrorToast("Validasi Gagal", `Fakultas / Unit maksimal ${MEMBER_INPUT_LIMITS.facultyMax} karakter.`);
+      return;
+    }
+    if (trimmedPhone.length > MEMBER_INPUT_LIMITS.phoneMax) {
+      showErrorToast("Validasi Gagal", `Nomor telepon maksimal ${MEMBER_INPUT_LIMITS.phoneMax} karakter.`);
       return;
     }
 
     try {
       setCreateLoading(true);
       await usersManagementService.createUser({
-        name: createForm.name.trim(),
-        email: createForm.email.trim(),
+        name: trimmedName,
+        email: trimmedEmail,
         password: createForm.password?.trim() || undefined,
         role: createForm.role,
-        nimNidn: createForm.nimNidn?.trim() || undefined,
-        faculty: createForm.faculty?.trim() || undefined,
-        phone: createForm.phone?.trim() || undefined,
+        nimNidn: trimmedNim || undefined,
+        faculty: trimmedFaculty || undefined,
+        phone: trimmedPhone || undefined,
       });
 
       success("Berhasil", `Pengguna '${createForm.name}' berhasil ditambahkan.`);

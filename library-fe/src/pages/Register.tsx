@@ -171,6 +171,7 @@ const Register = () => {
                 <input
                   name="name"
                   type="text"
+                  maxLength={100}
                   value={formData.name}
                   onChange={handleChange}
                   placeholder="Masukkan nama lengkap"
@@ -202,6 +203,7 @@ const Register = () => {
                 <input
                   name="email"
                   type="email"
+                  maxLength={120}
                   value={formData.email}
                   onChange={handleChange}
                   placeholder="contoh@student.umc.ac.id"
@@ -234,6 +236,7 @@ const Register = () => {
                   <input
                     name="password"
                     type="password"
+                    maxLength={128}
                     value={formData.password}
                     onChange={handleChange}
                     placeholder="Min. 8 karakter"

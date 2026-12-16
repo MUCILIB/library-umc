@@ -19,6 +19,7 @@ import crypto from "crypto";
 import { hashPassword } from "better-auth/crypto";
 import { syncCollectionAvailableStock } from "../../shared/utils/stock-sync";
 import reservationService from "../../reservation/service/reservation.service";
+import { MEMBER_INPUT_LIMITS } from "../../member/validation/member.validation";
 
 const ALLOWED_ROLES = [
   "super_admin",
@@ -64,6 +65,56 @@ export const UserService = {
         return {
           success: false,
           message: "Nama dan email wajib diisi",
+          data: null,
+        };
+      }
+
+      const trimmedName = name.trim();
+      const trimmedNim = nimNidn?.trim();
+      const trimmedFaculty = faculty?.trim();
+      const trimmedPhone = phone?.trim();
+
+      if (trimmedName.length > MEMBER_INPUT_LIMITS.nameMax) {
+        return {
+          success: false,
+          message: `Nama maksimal ${MEMBER_INPUT_LIMITS.nameMax} karakter`,
+          data: null,
+        };
+      }
+      if (trimmedNim) {
+        if (!/^\d+$/.test(trimmedNim)) {
+          return {
+            success: false,
+            message: "NIM/NIDN hanya boleh berisi angka",
+            data: null,
+          };
+        }
+        if (trimmedNim.length < MEMBER_INPUT_LIMITS.nimNidnMin) {
+          return {
+            success: false,
+            message: `NIM/NIDN minimal ${MEMBER_INPUT_LIMITS.nimNidnMin} digit angka`,
+            data: null,
+          };
+        }
+        if (trimmedNim.length > MEMBER_INPUT_LIMITS.nimNidnMax) {
+          return {
+            success: false,
+            message: `NIM/NIDN maksimal ${MEMBER_INPUT_LIMITS.nimNidnMax} digit angka`,
+            data: null,
+          };
+        }
+      }
+      if (trimmedFaculty && trimmedFaculty.length > MEMBER_INPUT_LIMITS.facultyMax) {
+        return {
+          success: false,
+          message: `Fakultas maksimal ${MEMBER_INPUT_LIMITS.facultyMax} karakter`,
+          data: null,
+        };
+      }
+      if (trimmedPhone && trimmedPhone.length > MEMBER_INPUT_LIMITS.phoneMax) {
+        return {
+          success: false,
+          message: `Nomor telepon maksimal ${MEMBER_INPUT_LIMITS.phoneMax} karakter`,
           data: null,
         };
       }
@@ -875,11 +926,99 @@ export const UserService = {
         return trimmed.length > 0 ? trimmed : null;
       };
 
-      const cleanedNim = cleanNullable(payload.nimNidn);
-      if (cleanedNim && !/^\d+$/.test(cleanedNim)) {
+      const cleanedName = typeof payload.name === "string" ? payload.name.trim() : undefined;
+      if (cleanedName && cleanedName.length > MEMBER_INPUT_LIMITS.nameMax) {
         return {
           success: false,
-          message: "NIM/NIDN hanya boleh berisi angka",
+          message: `Nama maksimal ${MEMBER_INPUT_LIMITS.nameMax} karakter`,
+          data: null,
+        };
+      }
+
+      const cleanedNim = cleanNullable(payload.nimNidn);
+      if (cleanedNim) {
+        if (!/^\d+$/.test(cleanedNim)) {
+          return {
+            success: false,
+            message: "NIM/NIDN hanya boleh berisi angka",
+            data: null,
+          };
+        }
+        if (cleanedNim.length < MEMBER_INPUT_LIMITS.nimNidnMin) {
+          return {
+            success: false,
+            message: `NIM/NIDN minimal ${MEMBER_INPUT_LIMITS.nimNidnMin} digit angka`,
+            data: null,
+          };
+        }
+        if (cleanedNim.length > MEMBER_INPUT_LIMITS.nimNidnMax) {
+          return {
+            success: false,
+            message: `NIM/NIDN maksimal ${MEMBER_INPUT_LIMITS.nimNidnMax} digit angka`,
+            data: null,
+          };
+        }
+      }
+
+      const cleanedFaculty = cleanNullable(payload.faculty);
+      if (cleanedFaculty && cleanedFaculty.length > MEMBER_INPUT_LIMITS.facultyMax) {
+        return {
+          success: false,
+          message: `Fakultas maksimal ${MEMBER_INPUT_LIMITS.facultyMax} karakter`,
+          data: null,
+        };
+      }
+
+      const cleanedStudyProgram = cleanNullable(payload.studyProgram);
+      if (
+        cleanedStudyProgram &&
+        cleanedStudyProgram.length > MEMBER_INPUT_LIMITS.studyProgramMax
+      ) {
+        return {
+          success: false,
+          message: `Program studi maksimal ${MEMBER_INPUT_LIMITS.studyProgramMax} karakter`,
+          data: null,
+        };
+      }
+
+      const cleanedOriginRegion = cleanNullable(payload.originRegion);
+      if (
+        cleanedOriginRegion &&
+        cleanedOriginRegion.length > MEMBER_INPUT_LIMITS.originRegionMax
+      ) {
+        return {
+          success: false,
+          message: `Asal daerah maksimal ${MEMBER_INPUT_LIMITS.originRegionMax} karakter`,
+          data: null,
+        };
+      }
+
+      const cleanedAddress = cleanNullable(payload.address);
+      if (cleanedAddress && cleanedAddress.length > MEMBER_INPUT_LIMITS.addressMax) {
+        return {
+          success: false,
+          message: `Alamat maksimal ${MEMBER_INPUT_LIMITS.addressMax} karakter`,
+          data: null,
+        };
+      }
+
+      const cleanedInstitution = cleanNullable(payload.institution);
+      if (
+        cleanedInstitution &&
+        cleanedInstitution.length > MEMBER_INPUT_LIMITS.institutionMax
+      ) {
+        return {
+          success: false,
+          message: `Institusi maksimal ${MEMBER_INPUT_LIMITS.institutionMax} karakter`,
+          data: null,
+        };
+      }
+
+      const cleanedPhone = cleanNullable(payload.phone);
+      if (cleanedPhone && cleanedPhone.length > MEMBER_INPUT_LIMITS.phoneMax) {
+        return {
+          success: false,
+          message: `Nomor telepon maksimal ${MEMBER_INPUT_LIMITS.phoneMax} karakter`,
           data: null,
         };
       }

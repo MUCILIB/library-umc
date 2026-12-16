@@ -1,3 +1,22 @@
+export const MEMBER_INPUT_LIMITS = {
+  nameMin: 2,
+  nameMax: 100,
+  emailMax: 120,
+  passwordMin: 6,
+  passwordMax: 128,
+  nimNidnMin: 4,
+  nimNidnMax: 20,
+  facultyMax: 80,
+  studyProgramMax: 80,
+  codeMax: 20,
+  originRegionMax: 100,
+  institutionMax: 100,
+  phoneMinDigits: 9,
+  phoneMax: 20,
+  addressMax: 255,
+  guestPurposeMax: 255,
+} as const;
+
 /**
  * Returns the localized academic identity label based on the user's role or member type.
  */
@@ -15,16 +34,22 @@ export function getIdentityNumberLabel(
 }
 
 /**
- * Strips any non-digit character and reports whether disallowed characters were removed.
+ * Strips any non-digit character, enforces max length, and reports whether disallowed characters were removed.
  */
-export function sanitizeNumericIdentity(raw: string): {
+export function sanitizeNumericIdentity(
+  raw: string,
+  maxLength: number = MEMBER_INPUT_LIMITS.nimNidnMax
+): {
   digits: string;
   hadInvalidChars: boolean;
+  wasTruncated: boolean;
 } {
-  const digits = raw.replace(/\D/g, "");
+  const onlyDigits = raw.replace(/\D/g, "");
+  const digits = onlyDigits.slice(0, maxLength);
   return {
     digits,
-    hadInvalidChars: digits !== raw,
+    hadInvalidChars: onlyDigits !== raw,
+    wasTruncated: onlyDigits.length > maxLength,
   };
 }
 

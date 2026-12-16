@@ -35,6 +35,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { getUserAvatar } from "@/lib/avatar";
 import {
+  MEMBER_INPUT_LIMITS,
   getIdentityNumberLabel,
   getNumericIdentityToast,
   sanitizeNumericIdentity,
@@ -154,14 +155,59 @@ export default function UserDetailPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!userId) return;
-    if (!form.name.trim()) {
+    const trimmedName = form.name.trim();
+    if (!trimmedName) {
       showErrorToast("Validasi Gagal", "Nama lengkap wajib diisi.");
       return;
     }
+    if (trimmedName.length < MEMBER_INPUT_LIMITS.nameMin) {
+      showErrorToast("Validasi Gagal", `Nama lengkap minimal ${MEMBER_INPUT_LIMITS.nameMin} karakter.`);
+      return;
+    }
+    if (trimmedName.length > MEMBER_INPUT_LIMITS.nameMax) {
+      showErrorToast("Validasi Gagal", `Nama lengkap maksimal ${MEMBER_INPUT_LIMITS.nameMax} karakter.`);
+      return;
+    }
+
     const trimmedIdentity = form.nimNidn.trim();
     const identityLabel = getIdentityNumberLabel(detail?.memberType || detail?.role);
-    if (trimmedIdentity && !/^\d+$/.test(trimmedIdentity)) {
-      showErrorToast("Validasi Gagal", `${identityLabel} hanya boleh berisi angka.`);
+    if (trimmedIdentity) {
+      if (!/^\d+$/.test(trimmedIdentity)) {
+        showErrorToast("Validasi Gagal", `${identityLabel} hanya boleh berisi angka.`);
+        return;
+      }
+      if (trimmedIdentity.length < MEMBER_INPUT_LIMITS.nimNidnMin) {
+        showErrorToast("Validasi Gagal", `${identityLabel} minimal ${MEMBER_INPUT_LIMITS.nimNidnMin} digit angka.`);
+        return;
+      }
+      if (trimmedIdentity.length > MEMBER_INPUT_LIMITS.nimNidnMax) {
+        showErrorToast("Validasi Gagal", `${identityLabel} maksimal ${MEMBER_INPUT_LIMITS.nimNidnMax} digit angka.`);
+        return;
+      }
+    }
+
+    if (form.faculty.trim().length > MEMBER_INPUT_LIMITS.facultyMax) {
+      showErrorToast("Validasi Gagal", `Fakultas maksimal ${MEMBER_INPUT_LIMITS.facultyMax} karakter.`);
+      return;
+    }
+    if (form.studyProgram.trim().length > MEMBER_INPUT_LIMITS.studyProgramMax) {
+      showErrorToast("Validasi Gagal", `Program studi maksimal ${MEMBER_INPUT_LIMITS.studyProgramMax} karakter.`);
+      return;
+    }
+    if (form.phone.trim().length > MEMBER_INPUT_LIMITS.phoneMax) {
+      showErrorToast("Validasi Gagal", `Nomor telepon maksimal ${MEMBER_INPUT_LIMITS.phoneMax} karakter.`);
+      return;
+    }
+    if (form.originRegion.trim().length > MEMBER_INPUT_LIMITS.originRegionMax) {
+      showErrorToast("Validasi Gagal", `Daerah asal maksimal ${MEMBER_INPUT_LIMITS.originRegionMax} karakter.`);
+      return;
+    }
+    if (form.institution.trim().length > MEMBER_INPUT_LIMITS.institutionMax) {
+      showErrorToast("Validasi Gagal", `Institusi maksimal ${MEMBER_INPUT_LIMITS.institutionMax} karakter.`);
+      return;
+    }
+    if (form.address.trim().length > MEMBER_INPUT_LIMITS.addressMax) {
+      showErrorToast("Validasi Gagal", `Alamat lengkap maksimal ${MEMBER_INPUT_LIMITS.addressMax} karakter.`);
       return;
     }
 
@@ -319,36 +365,51 @@ export default function UserDetailPage() {
               <form onSubmit={handleSave} className="space-y-4">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <label
-                      htmlFor="detail-name"
-                      className="block text-xs font-semibold text-muted-foreground mb-1"
-                    >
-                      Nama Lengkap *
-                    </label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label
+                        htmlFor="detail-name"
+                        className="block text-xs font-semibold text-muted-foreground"
+                      >
+                        Nama Lengkap *
+                      </label>
+                      <span className="text-[10px] font-mono text-muted-foreground">
+                        {form.name.length}/{MEMBER_INPUT_LIMITS.nameMax}
+                      </span>
+                    </div>
                     <input
                       id="detail-name"
                       type="text"
                       required
+                      maxLength={MEMBER_INPUT_LIMITS.nameMax}
                       value={form.name}
                       onChange={(e) => setForm({ ...form, name: e.target.value })}
                       className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
                     />
                   </div>
                   <div>
-                    <label
-                      htmlFor="detail-nim"
-                      className="block text-xs font-semibold text-muted-foreground mb-1"
-                    >
-                      {getIdentityNumberLabel(detail.memberType || detail.role)}
-                    </label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label
+                        htmlFor="detail-nim"
+                        className="block text-xs font-semibold text-muted-foreground"
+                      >
+                        {getIdentityNumberLabel(detail.memberType || detail.role)}
+                      </label>
+                      <span className="text-[10px] font-mono text-muted-foreground">
+                        {form.nimNidn.length}/{MEMBER_INPUT_LIMITS.nimNidnMax}
+                      </span>
+                    </div>
                     <input
                       id="detail-nim"
                       type="text"
                       inputMode="numeric"
                       pattern="[0-9]*"
+                      maxLength={MEMBER_INPUT_LIMITS.nimNidnMax}
                       value={form.nimNidn}
                       onChange={(e) => {
-                        const { digits, hadInvalidChars } = sanitizeNumericIdentity(e.target.value);
+                        const { digits, hadInvalidChars } = sanitizeNumericIdentity(
+                          e.target.value,
+                          MEMBER_INPUT_LIMITS.nimNidnMax
+                        );
                         if (hadInvalidChars) {
                           const msg = getNumericIdentityToast(
                             getIdentityNumberLabel(detail.memberType || detail.role)
@@ -361,16 +422,22 @@ export default function UserDetailPage() {
                     />
                   </div>
                   <div>
-                    <label
-                      htmlFor="detail-faculty"
-                      className="block text-xs font-semibold text-muted-foreground mb-1"
-                    >
-                      Fakultas
-                    </label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label
+                        htmlFor="detail-faculty"
+                        className="block text-xs font-semibold text-muted-foreground"
+                      >
+                        Fakultas
+                      </label>
+                      <span className="text-[10px] font-mono text-muted-foreground">
+                        {form.faculty.length}/{MEMBER_INPUT_LIMITS.facultyMax}
+                      </span>
+                    </div>
                     <input
                       id="detail-faculty"
                       type="text"
                       list="faculty-options"
+                      maxLength={MEMBER_INPUT_LIMITS.facultyMax}
                       value={form.faculty}
                       onChange={(e) => setForm({ ...form, faculty: e.target.value })}
                       placeholder="Pilih atau ketik fakultas"
@@ -383,16 +450,22 @@ export default function UserDetailPage() {
                     </datalist>
                   </div>
                   <div>
-                    <label
-                      htmlFor="detail-prodi"
-                      className="block text-xs font-semibold text-muted-foreground mb-1"
-                    >
-                      Program Studi
-                    </label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label
+                        htmlFor="detail-prodi"
+                        className="block text-xs font-semibold text-muted-foreground"
+                      >
+                        Program Studi
+                      </label>
+                      <span className="text-[10px] font-mono text-muted-foreground">
+                        {form.studyProgram.length}/{MEMBER_INPUT_LIMITS.studyProgramMax}
+                      </span>
+                    </div>
                     <input
                       id="detail-prodi"
                       type="text"
                       list="prodi-options"
+                      maxLength={MEMBER_INPUT_LIMITS.studyProgramMax}
                       value={form.studyProgram}
                       onChange={(e) =>
                         setForm({ ...form, studyProgram: e.target.value })
@@ -407,30 +480,42 @@ export default function UserDetailPage() {
                     </datalist>
                   </div>
                   <div>
-                    <label
-                      htmlFor="detail-phone"
-                      className="block text-xs font-semibold text-muted-foreground mb-1"
-                    >
-                      No. Telepon / WhatsApp
-                    </label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label
+                        htmlFor="detail-phone"
+                        className="block text-xs font-semibold text-muted-foreground"
+                      >
+                        No. Telepon / WhatsApp
+                      </label>
+                      <span className="text-[10px] font-mono text-muted-foreground">
+                        {form.phone.length}/{MEMBER_INPUT_LIMITS.phoneMax}
+                      </span>
+                    </div>
                     <input
                       id="detail-phone"
                       type="text"
+                      maxLength={MEMBER_INPUT_LIMITS.phoneMax}
                       value={form.phone}
                       onChange={(e) => setForm({ ...form, phone: e.target.value })}
                       className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
                     />
                   </div>
                   <div>
-                    <label
-                      htmlFor="detail-origin"
-                      className="block text-xs font-semibold text-muted-foreground mb-1"
-                    >
-                      Daerah / Kota Asal
-                    </label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label
+                        htmlFor="detail-origin"
+                        className="block text-xs font-semibold text-muted-foreground"
+                      >
+                        Daerah / Kota Asal
+                      </label>
+                      <span className="text-[10px] font-mono text-muted-foreground">
+                        {form.originRegion.length}/{MEMBER_INPUT_LIMITS.originRegionMax}
+                      </span>
+                    </div>
                     <input
                       id="detail-origin"
                       type="text"
+                      maxLength={MEMBER_INPUT_LIMITS.originRegionMax}
                       value={form.originRegion}
                       onChange={(e) =>
                         setForm({ ...form, originRegion: e.target.value })
@@ -440,15 +525,21 @@ export default function UserDetailPage() {
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <label
-                      htmlFor="detail-institution"
-                      className="block text-xs font-semibold text-muted-foreground mb-1"
-                    >
-                      Institusi (jika anggota luar)
-                    </label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label
+                        htmlFor="detail-institution"
+                        className="block text-xs font-semibold text-muted-foreground"
+                      >
+                        Institusi (jika anggota luar)
+                      </label>
+                      <span className="text-[10px] font-mono text-muted-foreground">
+                        {form.institution.length}/{MEMBER_INPUT_LIMITS.institutionMax}
+                      </span>
+                    </div>
                     <input
                       id="detail-institution"
                       type="text"
+                      maxLength={MEMBER_INPUT_LIMITS.institutionMax}
                       value={form.institution}
                       onChange={(e) =>
                         setForm({ ...form, institution: e.target.value })
@@ -457,15 +548,21 @@ export default function UserDetailPage() {
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <label
-                      htmlFor="detail-address"
-                      className="block text-xs font-semibold text-muted-foreground mb-1"
-                    >
-                      Alamat Lengkap
-                    </label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label
+                        htmlFor="detail-address"
+                        className="block text-xs font-semibold text-muted-foreground"
+                      >
+                        Alamat Lengkap
+                      </label>
+                      <span className="text-[10px] font-mono text-muted-foreground">
+                        {form.address.length}/{MEMBER_INPUT_LIMITS.addressMax}
+                      </span>
+                    </div>
                     <textarea
                       id="detail-address"
                       rows={3}
+                      maxLength={MEMBER_INPUT_LIMITS.addressMax}
                       value={form.address}
                       onChange={(e) => setForm({ ...form, address: e.target.value })}
                       placeholder="Nama jalan, RT/RW, kelurahan, kecamatan..."
@@ -497,58 +594,58 @@ export default function UserDetailPage() {
               </form>
             ) : (
               <dl className="grid gap-4 sm:grid-cols-2 text-sm">
-                <div className="rounded-xl bg-muted/40 p-3.5 border border-border/60">
+                <div className="min-w-0 overflow-hidden rounded-xl bg-muted/40 p-3.5 border border-border/60">
                   <dt className="text-xs text-muted-foreground mb-1">Nama Lengkap</dt>
-                  <dd className="font-semibold text-foreground">{detail.name || "-"}</dd>
+                  <dd className="font-semibold text-foreground break-words [overflow-wrap:anywhere]">{detail.name || "-"}</dd>
                 </div>
-                <div className="rounded-xl bg-muted/40 p-3.5 border border-border/60">
+                <div className="min-w-0 overflow-hidden rounded-xl bg-muted/40 p-3.5 border border-border/60">
                   <dt className="text-xs text-muted-foreground mb-1">
                     {getIdentityNumberLabel(detail.memberType || detail.role)}
                   </dt>
-                  <dd className="font-mono font-semibold text-foreground">
+                  <dd className="font-mono font-semibold text-foreground break-all">
                     {detail.nimNidn || "-"}
                   </dd>
                 </div>
-                <div className="rounded-xl bg-muted/40 p-3.5 border border-border/60">
+                <div className="min-w-0 overflow-hidden rounded-xl bg-muted/40 p-3.5 border border-border/60">
                   <dt className="text-xs text-muted-foreground mb-1 flex items-center gap-1">
-                    <Building2 className="size-3.5" /> Fakultas
+                    <Building2 className="size-3.5 shrink-0" /> Fakultas
                   </dt>
-                  <dd className="font-semibold text-foreground">{detail.faculty || "-"}</dd>
+                  <dd className="font-semibold text-foreground break-words [overflow-wrap:anywhere]">{detail.faculty || "-"}</dd>
                 </div>
-                <div className="rounded-xl bg-muted/40 p-3.5 border border-border/60">
+                <div className="min-w-0 overflow-hidden rounded-xl bg-muted/40 p-3.5 border border-border/60">
                   <dt className="text-xs text-muted-foreground mb-1 flex items-center gap-1">
-                    <GraduationCap className="size-3.5" /> Program Studi
+                    <GraduationCap className="size-3.5 shrink-0" /> Program Studi
                   </dt>
-                  <dd className="font-semibold text-foreground">
+                  <dd className="font-semibold text-foreground break-words [overflow-wrap:anywhere]">
                     {detail.studyProgram || "-"}
                   </dd>
                 </div>
-                <div className="rounded-xl bg-muted/40 p-3.5 border border-border/60">
+                <div className="min-w-0 overflow-hidden rounded-xl bg-muted/40 p-3.5 border border-border/60">
                   <dt className="text-xs text-muted-foreground mb-1 flex items-center gap-1">
-                    <Phone className="size-3.5" /> No. Telepon
+                    <Phone className="size-3.5 shrink-0" /> No. Telepon
                   </dt>
-                  <dd className="font-semibold text-foreground">{detail.phone || "-"}</dd>
+                  <dd className="font-semibold text-foreground break-all">{detail.phone || "-"}</dd>
                 </div>
-                <div className="rounded-xl bg-muted/40 p-3.5 border border-border/60">
+                <div className="min-w-0 overflow-hidden rounded-xl bg-muted/40 p-3.5 border border-border/60">
                   <dt className="text-xs text-muted-foreground mb-1 flex items-center gap-1">
-                    <MapPin className="size-3.5" /> Daerah Asal
+                    <MapPin className="size-3.5 shrink-0" /> Daerah Asal
                   </dt>
-                  <dd className="font-semibold text-foreground">
+                  <dd className="font-semibold text-foreground break-words [overflow-wrap:anywhere]">
                     {detail.originRegion || "-"}
                   </dd>
                 </div>
-                <div className="sm:col-span-2 rounded-xl bg-muted/40 p-3.5 border border-border/60">
+                <div className="sm:col-span-2 min-w-0 overflow-hidden rounded-xl bg-muted/40 p-3.5 border border-border/60">
                   <dt className="text-xs text-muted-foreground mb-1 flex items-center gap-1">
-                    <MapPin className="size-3.5" /> Alamat Lengkap
+                    <MapPin className="size-3.5 shrink-0" /> Alamat Lengkap
                   </dt>
-                  <dd className="font-medium text-foreground whitespace-pre-line">
+                  <dd className="font-medium text-foreground whitespace-pre-line break-words [overflow-wrap:anywhere]">
                     {detail.address || "-"}
                   </dd>
                 </div>
                 {detail.institution && (
-                  <div className="sm:col-span-2 rounded-xl bg-muted/40 p-3.5 border border-border/60">
+                  <div className="sm:col-span-2 min-w-0 overflow-hidden rounded-xl bg-muted/40 p-3.5 border border-border/60">
                     <dt className="text-xs text-muted-foreground mb-1">Institusi</dt>
-                    <dd className="font-semibold text-foreground">{detail.institution}</dd>
+                    <dd className="font-semibold text-foreground break-words [overflow-wrap:anywhere]">{detail.institution}</dd>
                   </div>
                 )}
               </dl>
