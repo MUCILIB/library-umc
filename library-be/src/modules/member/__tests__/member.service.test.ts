@@ -330,4 +330,38 @@ describe("MemberService - Card Renewal Workflow", () => {
       expect(res.message).toMatch(/diblokir/i);
     });
   });
+
+  describe("approveMemberCard edge cases", () => {
+    it("menolak approve jika requirePending=true tetapi status bukan pending", async () => {
+      (db.query.members.findFirst as any).mockResolvedValueOnce({
+        id: "11111111-1111-1111-1111-111111111111",
+        userId: "better-auth-user-id",
+        cardStatus: "not_requested",
+        cardNumber: null,
+      });
+
+      const res = await memberService.approveMemberCard("better-auth-user-id", undefined, {
+        requirePending: true,
+      });
+      expect(res.success).toBe(false);
+      expect(res.message).toMatch(/menunggu persetujuan/i);
+    });
+
+    it("menolak approve jika cardExpiresAt tidak valid", async () => {
+      (db.query.members.findFirst as any).mockResolvedValueOnce({
+        id: "11111111-1111-1111-1111-111111111111",
+        userId: "user-1",
+        cardStatus: "pending",
+        cardNumber: null,
+      });
+
+      const res = await memberService.approveMemberCard(
+        "11111111-1111-1111-1111-111111111111",
+        undefined,
+        { cardExpiresAt: "invalid-date" }
+      );
+      expect(res.success).toBe(false);
+      expect(res.message).toMatch(/tidak valid/i);
+    });
+  });
 });

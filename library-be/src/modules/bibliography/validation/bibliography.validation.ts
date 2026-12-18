@@ -1,7 +1,7 @@
 import z from "zod";
 
 export const createBibliographySchema = z.object({
-  title: z.string().min(1, "Title is required").max(500),
+  title: z.string().trim().min(1, "Title is required").max(500),
   isbn: z.string().max(50).optional().nullable().or(z.literal(""))
     .refine((val) => {
       if (!val || val.trim() === "-" || val.trim() === "") return true;
@@ -62,7 +62,11 @@ export const createBibliographySchema = z.object({
   studyProgramIds: z.array(z.number().int().positive()).optional()
 });
 
-export const updateBibliographySchema = createBibliographySchema.partial();
+export const updateBibliographySchema = createBibliographySchema
+  .partial()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "Minimal satu field harus diisi untuk memperbarui bibliografi",
+  });
 
 export const bibliographyQuerySchema = z.object({
   q: z.string().optional(),
@@ -93,7 +97,10 @@ export const checkDuplicateSchema = z.object({
   issn: z.string().max(255).optional(),
   title: z.string().max(500).optional(),
   author: z.string().max(255).optional(),
-  excludeId: z.string().optional(),
+  excludeId: z
+    .string()
+    .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, "excludeId harus berformat UUID")
+    .optional(),
 }).refine((d) => d.isbn || d.issn || d.title || d.author, {
   message: "At least one of isbn, issn, title, or author is required",
 });

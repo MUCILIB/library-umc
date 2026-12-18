@@ -359,20 +359,31 @@ export class MemberService {
   async approveMemberCard(
     memberId: string,
     cardNumber?: string,
-    options?: { cardExpiresAt?: string | Date; durationDays?: number }
+    options?: { cardExpiresAt?: string | Date; durationDays?: number; requirePending?: boolean }
   ): Promise<ServiceResponse<any>> {
     try {
+      const isUuid =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(memberId);
+      const idFilter = isUuid
+        ? or(eq(members.id, memberId), eq(members.userId, memberId))
+        : eq(members.userId, memberId);
+
       const member = await db.query.members.findFirst({
-        where: and(
-          or(eq(members.id, memberId), eq(members.userId, memberId)),
-          isNull(members.deletedAt)
-        )
+        where: and(idFilter, isNull(members.deletedAt))
       });
 
       if (!member) {
         return {
           success: false,
           message: "Member not found",
+          data: null
+        };
+      }
+
+      if (options?.requirePending && member.cardStatus !== "pending") {
+        return {
+          success: false,
+          message: "Pengajuan kartu member tidak dalam status menunggu persetujuan",
           data: null
         };
       }
@@ -385,6 +396,13 @@ export class MemberService {
       let expiryDate: Date;
       if (options?.cardExpiresAt) {
         expiryDate = new Date(options.cardExpiresAt);
+        if (Number.isNaN(expiryDate.getTime())) {
+          return {
+            success: false,
+            message: "Tanggal kedaluwarsa kartu tidak valid",
+            data: null
+          };
+        }
       } else if (options?.durationDays && Number(options.durationDays) > 0) {
         expiryDate = new Date(Date.now() + Number(options.durationDays) * 24 * 60 * 60 * 1000);
       } else {

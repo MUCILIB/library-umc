@@ -3,6 +3,7 @@ import {
   createBibliographySchema,
   updateBibliographySchema,
   bibliographyQuerySchema,
+  checkDuplicateSchema,
 } from "../validation/bibliography.validation";
 
 describe("Bibliography Validation Schema", () => {
@@ -91,5 +92,11 @@ describe("Bibliography Validation Schema", () => {
     expect(updateBibliographySchema.safeParse({ isbn: "9786021230011" }).success).toBe(true);
     expect(updateBibliographySchema.safeParse({ isbn: "-" }).success).toBe(true);
     expect(updateBibliographySchema.safeParse({ isbn: "0-19-852663-X" }).success).toBe(true);
+  });
+
+  it("menolak judul hanya spasi, update kosong, dan excludeId bukan UUID", () => {
+    expect(createBibliographySchema.safeParse({ title: "   " }).success).toBe(false);
+    expect(updateBibliographySchema.safeParse({}).success).toBe(false);
+    expect(checkDuplicateSchema.safeParse({ isbn: "9786021230011", excludeId: "bukan-uuid" }).success).toBe(false);
   });
 });

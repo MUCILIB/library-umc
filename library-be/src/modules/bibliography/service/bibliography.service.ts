@@ -591,6 +591,12 @@ if (updateData.isbn && isValidCode(updateData.isbn)) {
     const duplicates: any[] = [];
     const seen = new Set<string>();
 
+    const validExcludeId =
+      params.excludeId &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.excludeId)
+        ? params.excludeId
+        : undefined;
+
     if (params.isbn && isValidCode(params.isbn)) {
       const cleanTargetIsbn = cleanIsbn(params.isbn);
       const normalizedTarget = normalizeCode(params.isbn);
@@ -607,15 +613,15 @@ if (updateData.isbn && isValidCode(updateData.isbn)) {
           ),
           isNull(bibliographies.deletedAt),
         ];
-        if (params.excludeId) {
-          conditions.push(ne(bibliographies.id, params.excludeId));
+        if (validExcludeId) {
+          conditions.push(ne(bibliographies.id, validExcludeId));
         }
         const exact = await db.query.bibliographies.findMany({
           where: and(...conditions),
           with: { bibliographyAuthors: { with: { author: true } } },
         });
         for (const bib of exact) {
-          if (params.excludeId && bib.id === params.excludeId) continue;
+          if (validExcludeId && bib.id === validExcludeId) continue;
           if (!seen.has(bib.id)) {
             seen.add(bib.id);
             duplicates.push({
@@ -651,15 +657,15 @@ if (updateData.isbn && isValidCode(updateData.isbn)) {
           ),
           isNull(bibliographies.deletedAt),
         ];
-        if (params.excludeId) {
-          conditions.push(ne(bibliographies.id, params.excludeId));
+        if (validExcludeId) {
+          conditions.push(ne(bibliographies.id, validExcludeId));
         }
         const exactIssn = await db.query.bibliographies.findMany({
           where: and(...conditions),
           with: { bibliographyAuthors: { with: { author: true } } },
         });
         for (const bib of exactIssn) {
-          if (params.excludeId && bib.id === params.excludeId) continue;
+          if (validExcludeId && bib.id === validExcludeId) continue;
           if (!seen.has(bib.id)) {
             seen.add(bib.id);
             duplicates.push({
@@ -683,15 +689,15 @@ if (updateData.isbn && isValidCode(updateData.isbn)) {
         ilike(bibliographies.title, `%${params.title}%`),
         isNull(bibliographies.deletedAt),
       ];
-      if (params.excludeId) {
-        conditions.push(ne(bibliographies.id, params.excludeId));
+      if (validExcludeId) {
+        conditions.push(ne(bibliographies.id, validExcludeId));
       }
       const titleMatch = await db.query.bibliographies.findMany({
         where: and(...conditions),
         with: { bibliographyAuthors: { with: { author: true } } },
       });
       for (const bib of titleMatch) {
-        if (params.excludeId && bib.id === params.excludeId) continue;
+        if (validExcludeId && bib.id === validExcludeId) continue;
         if (params.author) {
           const hasAuthor = bib.bibliographyAuthors.some(
             (ba: any) => ba.author.name.toLowerCase().includes(params.author!.toLowerCase())

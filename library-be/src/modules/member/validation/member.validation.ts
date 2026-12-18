@@ -85,7 +85,12 @@ export const updateProfileSchema = z.object({
 
 export const approveCardSchema = z.object({
   cardNumber: z.string().min(6).max(100).optional(),
-  cardExpiresAt: z.string().optional(),
+  cardExpiresAt: z
+    .string()
+    .refine((val) => !Number.isNaN(Date.parse(val)), {
+      message: "Format tanggal kedaluwarsa kartu tidak valid",
+    })
+    .optional(),
   durationDays: z.coerce.number().int().positive().optional(),
 });
 

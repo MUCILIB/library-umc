@@ -193,4 +193,22 @@ describe("Bibliography Auth & Validation Guards", () => {
       expect(res.body.data).toHaveProperty("items");
     });
   });
+
+  describe("6. BUG Get Bibliography By ID & Items No Auth (Invalid)", () => {
+    it("harus merespons 401 saat GET /api/bibliographies/:id dipanggil tanpa Auth", async () => {
+      vi.spyOn(authUtils, "getSession").mockResolvedValue(null);
+
+      const res = await request(app).get("/api/bibliographies/11111111-1111-1111-1111-111111111111");
+      expect(res.status).toBe(401);
+      expect(res.body.success).toBe(false);
+    });
+
+    it("harus merespons 401 saat GET /api/bibliographies/:id/items dipanggil tanpa Auth", async () => {
+      vi.spyOn(authUtils, "getSession").mockResolvedValue(null);
+
+      const res = await request(app).get("/api/bibliographies/11111111-1111-1111-1111-111111111111/items");
+      expect(res.status).toBe(401);
+      expect(res.body.success).toBe(false);
+    });
+  });
 });

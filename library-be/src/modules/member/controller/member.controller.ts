@@ -256,7 +256,8 @@ export class MemberController {
         validation.data.cardNumber,
         {
           cardExpiresAt: validation.data.cardExpiresAt,
-          durationDays: validation.data.durationDays
+          durationDays: validation.data.durationDays,
+          requirePending: true,
         }
       );
       if (!result.success) {

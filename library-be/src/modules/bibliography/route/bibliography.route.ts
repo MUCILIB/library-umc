@@ -47,8 +47,8 @@ router.get(
 router.get("/bibliographies/check-duplicate", publicApiLimiter, isAuthenticated, requirePermission("bibliographies", "view"), (req, res, next) => bibliographyController.checkDuplicate(req, res, next));
 router.get("/bibliographies", publicApiLimiter, isAuthenticated, requirePermission("bibliographies", "view"), (req, res, next) => bibliographyController.list(req, res, next));
 router.post("/bibliographies/deduplicate", publicApiLimiter, isAuthenticated, requireRole(["super_admin"]), (req, res, next) => bibliographyController.deduplicate(req, res, next));
-router.get("/bibliographies/:id", publicApiLimiter, (req, res, next) => bibliographyController.getById(req, res, next));
-router.get("/bibliographies/:id/items", publicApiLimiter, (req, res, next) => bibliographyController.getItems(req, res, next));
+router.get("/bibliographies/:id", publicApiLimiter, isAuthenticated, requirePermission("bibliographies", "view"), (req, res, next) => bibliographyController.getById(req, res, next));
+router.get("/bibliographies/:id/items", publicApiLimiter, isAuthenticated, requirePermission("bibliographies", "view"), (req, res, next) => bibliographyController.getItems(req, res, next));
 router.get("/bibliographies/:id/labels/pdf", publicApiLimiter, isAuthenticated, requirePermission("bibliographies", "view"), (req, res, next) => bibliographyController.exportLabelsPdf(req, res, next));
 router.post("/bibliographies/:bibliographyId/items/standardize", publicApiLimiter, isAuthenticated, requireRole(["super_admin", "staff"]), (req, res, next) => itemController.standardize(req, res, next));
 router.post("/bibliographies", publicApiLimiter, isAuthenticated, requirePermission("bibliographies", "add"), (req, res, next) => bibliographyController.create(req, res, next));

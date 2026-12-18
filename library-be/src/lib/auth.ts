@@ -88,10 +88,17 @@ export const auth = betterAuth({
         before: async (user) => {
           console.log("[HOOK] User Create BEFORE:", user.email);
 
+          const trimmedName = typeof user.name === "string" ? user.name.trim() : "";
+          if (trimmedName.length < 2) {
+            throw new APIError("BAD_REQUEST", {
+              message: "Nama minimal 2 karakter dan tidak boleh kosong",
+            });
+          }
+
           const avatarImage =
             user.image && user.image.trim() !== ""
               ? user.image
-              : generateDefaultAvatar(user.email || user.name);
+              : generateDefaultAvatar(user.email || trimmedName);
 
           try {
             await authService.getCampusUser(user.email);
@@ -101,7 +108,7 @@ export const auth = betterAuth({
               "[HOOK] Campus user not found or API error — proceeding as regular registration.",
             );
           }
-          return { data: { ...user, image: avatarImage } };
+          return { data: { ...user, name: trimmedName, image: avatarImage } };
         },
         after: async (user) => {
           console.log("[HOOK] User Create AFTER Triggered. ID:", user.id);

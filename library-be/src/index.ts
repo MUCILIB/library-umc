@@ -126,6 +126,37 @@ app.post("/api/auth/sign-in/email", async (req, res, next) => {
   }
 });
 
+// Validate sign-up payload before Better Auth creates user (blocks empty/whitespace name)
+app.post("/api/auth/sign-up/email", async (req, res, next) => {
+  const { registerSchema } = await import("./modules/auth/validation/auth.validation");
+  const rawName = typeof req.body?.name === "string" ? req.body.name.trim() : "";
+  if (!rawName || rawName.length < 2) {
+    return res.status(400).json({
+      success: false,
+      message: "Validation Error",
+      data: {
+        fieldErrors: {
+          name: ["Nama minimal 2 karakter dan tidak boleh kosong"],
+        },
+      },
+    });
+  }
+  const parsed = registerSchema.safeParse({
+    name: rawName,
+    email: req.body?.email,
+    password: req.body?.password,
+  });
+  if (!parsed.success) {
+    return res.status(400).json({
+      success: false,
+      message: "Validation Error",
+      data: parsed.error.flatten(),
+    });
+  }
+  req.body.name = parsed.data.name;
+  next();
+});
+
 // Better Auth Handler — harus SEBELUM custom routes
 // agar semua /api/auth/* (sign-in/email, sign-up/email, dll) ditangani oleh
 // better-auth yang bisa meng-set cookie session ke browser
