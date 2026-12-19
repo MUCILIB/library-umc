@@ -5,7 +5,7 @@ import {
   collectionTypes, authors, subjects, bibliographies, bibliographyAuthors,
   bibliographySubjects, items, faculties, studyPrograms
 } from "./schema";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { hashPassword } from "better-auth/crypto";
 import crypto from "crypto";
 
@@ -254,6 +254,16 @@ async function seed() {
     console.log("Catalog data already exists. Skipping.");
   }
 
+  // Optional: Ensure minimum physical stock per bibliography using standard {S|R}-{YY}-{seq}-c{n} codes
+  if (process.argv.includes("--populate-stock") || process.env.SEED_POPULATE_STOCK === "true") {
+    await populateMinimumStock(10);
+  }
+
+  // Optional: Seed 30-day dummy guest visit statistics
+  if (process.argv.includes("--with-guest-stats") || process.env.SEED_GUEST_STATS === "true") {
+    await seedGuestStats();
+  }
+
   // 11. Faculties & Study Programs (Data Riil UMC)
   const realFaculties = [
     {
@@ -354,7 +364,121 @@ async function seed() {
   process.exit(0);
 }
 
-// Need sql import
-import { sql } from "drizzle-orm";
+async function populateMinimumStock(targetCount = 10) {
+  console.log(`Ensuring minimum ${targetCount} items per bibliography...`);
+  const locList = await db.select({ id: locations.id }).from(locations).where(isNull(locations.deletedAt)).limit(1);
+  const locationId = locList[0]?.id || 1;
+  const ctList = await db.select({ id: collectionTypes.id }).from(collectionTypes).where(isNull(collectionTypes.deletedAt)).limit(1);
+  const collectionTypeId = ctList[0]?.id || null;
+
+  const bibList = await db
+    .select({
+      id: bibliographies.id,
+      title: bibliographies.title,
+      publishYear: bibliographies.publishYear,
+      callNumber: bibliographies.callNumber,
+      collectionTypeId: bibliographies.collectionTypeId,
+    })
+    .from(bibliographies)
+    .where(isNull(bibliographies.deletedAt))
+    .orderBy(bibliographies.title);
+
+  let seqCounter = 10001;
+  let totalAdded = 0;
+
+  for (const bib of bibList) {
+    const existingItems = await db
+      .select({ id: items.id, itemCode: items.itemCode })
+      .from(items)
+      .where(and(eq(items.bibliographyId, bib.id), isNull(items.deletedAt)));
+
+    const needed = targetCount - existingItems.length;
+    if (needed > 0) {
+      let basePrefix = "";
+      let maxCopyNum = 0;
+
+      for (const it of existingItems) {
+        const m = it.itemCode.match(/^([SR]-\d{2,4}-[A-Z0-9]+)-c(\d+)$/i);
+        if (m) {
+          if (!basePrefix) basePrefix = m[1].toUpperCase();
+          maxCopyNum = Math.max(maxCopyNum, parseInt(m[2], 10));
+        }
+      }
+
+      if (!basePrefix) {
+        const isRef =
+          bib.collectionTypeId === 2 ||
+          bib.title.toLowerCase().includes("kamus") ||
+          bib.title.toLowerCase().includes("ensiklopedia");
+        const prefix = isRef ? "R" : "S";
+        const year = String(bib.publishYear || 2024).slice(-2);
+        basePrefix = `${prefix}-${year}-${seqCounter++}`;
+      }
+
+      for (let i = 1; i <= needed; i++) {
+        const copyNum = maxCopyNum + i;
+        const itemCode = `${basePrefix}-c${copyNum}`;
+        await db.insert(items).values({
+          bibliographyId: bib.id,
+          itemCode,
+          inventoryCode: `INV-${itemCode}`,
+          callNumber: bib.callNumber || null,
+          locationId,
+          collectionTypeId,
+          status: "available",
+          qrToken: crypto.randomBytes(20).toString("hex"),
+          qrVersion: 1,
+          qrGeneratedAt: new Date(),
+        });
+        totalAdded++;
+      }
+    }
+  }
+
+  await db.execute(
+    sql`UPDATE bibliographies SET stock = (SELECT count(*) FROM items WHERE items.bibliography_id = bibliographies.id AND items.status = 'available' AND items.deleted_at IS NULL) WHERE deleted_at IS NULL`
+  );
+  console.log(`Populated ${totalAdded} additional items.`);
+}
+
+async function seedGuestStats() {
+  const { guestLogs } = await import("./schema");
+  const facultiesList = [
+    "Fakultas Teknik", "Fakultas Ekonomi & Bisnis", "Fakultas Hukum",
+    "Fakultas Keguruan & Ilmu Pendidikan", "Fakultas Ilmu Kesehatan", "Fakultas Agama Islam",
+  ];
+  const namesList = [
+    "Budi Santoso", "Ani Wijayati", "Rina Hartono", "Dedi Kurniawan",
+    "Sarah Johnson", "Ahmad Fauzi", "Dewi Lestari", "Bambang Riyanto",
+  ];
+  const pick = <T>(arr: T[]) => arr[Math.floor(Math.random() * arr.length)];
+  const rand = (min: number, max: number) => Math.floor(Math.random() * (max - min + 1)) + min;
+
+  const rows: (typeof guestLogs.$inferInsert)[] = [];
+  const now = new Date();
+  for (let dayOffset = 30; dayOffset >= 0; dayOffset--) {
+    const date = new Date(now);
+    date.setDate(date.getDate() - dayOffset);
+    const isWeekend = date.getDay() === 0 || date.getDay() === 6;
+    const baseCount = isWeekend ? rand(3, 8) : rand(8, 25);
+    for (let i = 0; i < baseCount; i++) {
+      const visitDate = new Date(date);
+      visitDate.setHours(rand(8, 17), rand(0, 59), 0, 0);
+      const name = pick(namesList);
+      rows.push({
+        name,
+        identifier: `ID-${String(rand(1000, 9999))}`,
+        email: `${name.toLowerCase().replace(/[^a-z]/g, "").slice(0, 10)}${rand(1, 99)}@student.umc.ac.id`,
+        faculty: pick(facultiesList),
+        major: pick(["Teknik Informatika", "Manajemen", "Akuntansi", "Ilmu Hukum"]),
+        visitDate,
+      });
+    }
+  }
+  for (let i = 0; i < rows.length; i += 50) {
+    await db.insert(guestLogs).values(rows.slice(i, i + 50));
+  }
+  console.log(`Seeded ${rows.length} guest visit records.`);
+}
 
 seed();
