@@ -3,7 +3,8 @@ import {
   Users, account as accountTable, members, categories, locations, vendors,
   publishers, languages, publicationPlaces, gmds,
   collectionTypes, authors, subjects, bibliographies, bibliographyAuthors,
-  bibliographySubjects, items, faculties, studyPrograms
+  bibliographySubjects, items, faculties, studyPrograms,
+  loans, fines, transactions, reservations, guestLogs, news
 } from "./schema";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { hashPassword } from "better-auth/crypto";
@@ -12,99 +13,163 @@ import crypto from "crypto";
 const ADMIN_EMAIL = "admin@mucilib.ac.id";
 const ADMIN_PASSWORD = "Admin123456!";
 
+async function ensureSeedUser(params: {
+  defaultId: string;
+  name: string;
+  email: string;
+  password: string;
+  role: string;
+  member?: {
+    memberType: "student" | "lecturer" | "staff" | "external" | "super_admin";
+    nimNidn?: string;
+    cardNumber: string;
+    faculty?: string;
+    studyProgram?: string;
+    institution?: string;
+    originRegion?: string;
+    phone?: string;
+  };
+}): Promise<{ userId: string; memberId: string | null }> {
+  const existing = await db.query.Users.findFirst({ where: eq(Users.email, params.email) });
+  let userId: string;
+  const now = new Date();
+
+  if (!existing) {
+    userId = params.defaultId;
+    await db.insert(Users).values({
+      id: userId,
+      name: params.name,
+      email: params.email,
+      emailVerified: true,
+      role: params.role,
+      createdAt: now,
+      updatedAt: now,
+    });
+  } else {
+    userId = existing.id;
+    const updates: Partial<typeof Users.$inferInsert> = {};
+    if (existing.role !== params.role) updates.role = params.role;
+    if (existing.name === "Budi Santoso (External)") updates.name = "Budi Santoso";
+    if (Object.keys(updates).length > 0) {
+      await db.update(Users).set(updates).where(eq(Users.id, userId));
+    }
+  }
+
+  const existingAcc = await db.query.account.findFirst({ where: eq(accountTable.userId, userId) });
+  if (!existingAcc) {
+    const hashed = await hashPassword(params.password);
+    await db.insert(accountTable).values({
+      id: `account-${userId}-credential`,
+      accountId: userId,
+      providerId: "credential",
+      userId,
+      password: hashed,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+
+  let memberId: string | null = null;
+  if (params.member) {
+    const existingMember = await db.query.members.findFirst({ where: eq(members.userId, userId) });
+    if (!existingMember) {
+      const expiresAt = new Date(now);
+      expiresAt.setFullYear(expiresAt.getFullYear() + 1);
+      const [created] = await db.insert(members).values({
+        userId,
+        memberType: params.member.memberType,
+        nimNidn: params.member.nimNidn,
+        cardNumber: params.member.cardNumber,
+        cardStatus: "active",
+        cardApprovedAt: now,
+        cardExpiresAt: expiresAt,
+        faculty: params.member.faculty,
+        studyProgram: params.member.studyProgram,
+        institution: params.member.institution,
+        originRegion: params.member.originRegion,
+        phone: params.member.phone,
+        createdAt: now,
+        updatedAt: now,
+      }).returning();
+      memberId = created.id;
+    } else {
+      memberId = existingMember.id;
+    }
+  }
+
+  return { userId, memberId };
+}
+
 async function seed() {
   console.log("Seeding database...");
 
-  // 1. Admin user
-  const existingAdmin = await db.query.Users.findFirst({ where: eq(Users.email, ADMIN_EMAIL) });
-  let adminId: string;
-  if (!existingAdmin) {
-    const now = new Date();
-    adminId = "admin-seed-001";
-    await db.insert(Users).values({ id: adminId, name: "Super Admin", email: ADMIN_EMAIL, emailVerified: true, role: "super_admin", createdAt: now, updatedAt: now });
-    console.log("Created admin user");
-  } else {
-    adminId = existingAdmin.id;
-    if (existingAdmin.role !== "super_admin") {
-      await db.update(Users).set({ role: "super_admin" }).where(eq(Users.id, adminId));
-    }
-    console.log("Admin user already exists");
-  }
-
-  const existingAccount = await db.query.account.findFirst({ where: eq(accountTable.userId, adminId) });
-  if (!existingAccount) {
-    const hashedPassword = await hashPassword(ADMIN_PASSWORD);
-    const now = new Date();
-    await db.insert(accountTable).values({ id: `account-${adminId}-credential`, accountId: adminId, providerId: "credential", userId: adminId, password: hashedPassword, createdAt: now, updatedAt: now });
-    console.log("Created admin credential account");
-  } else {
-    console.log("Admin credential account already exists");
-  }
-
-  // 1b. External User (Member Biasa / Eksternal)
-  const EXTERNAL_EMAIL = "external@mucilib.ac.id";
-  const EXTERNAL_PASSWORD = "External123456!";
-  const existingExternal = await db.query.Users.findFirst({ where: eq(Users.email, EXTERNAL_EMAIL) });
-  let externalId: string;
-  if (!existingExternal) {
-    const now = new Date();
-    externalId = "external-seed-001";
-    await db.insert(Users).values({
-      id: externalId,
-      name: "Budi Santoso",
-      email: EXTERNAL_EMAIL,
-      emailVerified: true,
-      role: "external",
-      createdAt: now,
-      updatedAt: now
-    });
-    console.log("Created external user");
-  } else {
-    externalId = existingExternal.id;
-    const updates: Partial<typeof Users.$inferInsert> = {};
-    if (existingExternal.name === "Budi Santoso (External)") {
-      updates.name = "Budi Santoso";
-    }
-    if (existingExternal.role !== "external") {
-      updates.role = "external";
-    }
-    if (Object.keys(updates).length > 0) {
-      await db.update(Users).set(updates).where(eq(Users.id, externalId));
-    }
-  }
-
-  const existingExtAccount = await db.query.account.findFirst({ where: eq(accountTable.userId, externalId) });
-  if (!existingExtAccount) {
-    const hashedExtPassword = await hashPassword(EXTERNAL_PASSWORD);
-    const now = new Date();
-    await db.insert(accountTable).values({
-      id: `account-${externalId}-credential`,
-      accountId: externalId,
-      providerId: "credential",
-      userId: externalId,
-      password: hashedExtPassword,
-      createdAt: now,
-      updatedAt: now
-    });
-    console.log("Created external credential account");
-  }
-
-  const existingExtMember = await db.query.members.findFirst({ where: eq(members.userId, externalId) });
-  if (!existingExtMember) {
-    const now = new Date();
-    await db.insert(members).values({
-      userId: externalId,
+  // 1. Core Users (Admin, External, Staff, Student, Lecturer)
+  const { userId: adminId } = await ensureSeedUser({
+    defaultId: "admin-seed-001",
+    name: "Super Admin",
+    email: ADMIN_EMAIL,
+    password: ADMIN_PASSWORD,
+    role: "super_admin",
+  });
+  const { memberId: externalMemberId } = await ensureSeedUser({
+    defaultId: "external-seed-001",
+    name: "Budi Santoso",
+    email: "external@mucilib.ac.id",
+    password: "External123456!",
+    role: "external",
+    member: {
       memberType: "external",
       cardNumber: "EXT-2026-0001",
-      cardStatus: "active",
       institution: "Universitas Muhammadiyah Cirebon (Tamu)",
       originRegion: "Cirebon",
       phone: "081234567890",
-      createdAt: now,
-      updatedAt: now
-    });
-    console.log("Created external member profile");
-  }
+    },
+  });
+  await ensureSeedUser({
+    defaultId: "staff-seed-001",
+    name: "Siti Aminah (Pustakawan)",
+    email: "staff@mucilib.ac.id",
+    password: "Staff123456!",
+    role: "staff",
+    member: {
+      memberType: "staff",
+      nimNidn: "1985010101",
+      cardNumber: "STF-2026-0001",
+      faculty: "UPT Perpustakaan",
+      phone: "081234567891",
+    },
+  });
+  const { memberId: studentMemberId } = await ensureSeedUser({
+    defaultId: "student-seed-001",
+    name: "Ahmad Fauzi",
+    email: "mahasiswa@mucilib.ac.id",
+    password: "Student123456!",
+    role: "student",
+    member: {
+      memberType: "student",
+      nimNidn: "23010001",
+      cardNumber: "MHS-2026-0001",
+      faculty: "Fakultas Teknik",
+      studyProgram: "S1 Teknik Informatika",
+      phone: "081234567892",
+    },
+  });
+  const { memberId: lecturerMemberId } = await ensureSeedUser({
+    defaultId: "lecturer-seed-001",
+    name: "Dr. Rina Hartono",
+    email: "dosen@mucilib.ac.id",
+    password: "Lecturer123456!",
+    role: "lecturer",
+    member: {
+      memberType: "lecturer",
+      nimNidn: "0412058801",
+      cardNumber: "DSN-2026-0001",
+      faculty: "Fakultas Ekonomi & Bisnis",
+      studyProgram: "S1 Manajemen",
+      phone: "081234567893",
+    },
+  });
+  console.log("Seeded core users (admin, external, staff, student, lecturer)");
 
   // 2. Categories
   const categoryNames = ["Pendidikan", "Psikologi", "PAUD", "FAI", "BK", "Komunikasi", "Pemerintahan", "Umum", "Bahasa Inggris", "Matematika"];
@@ -360,8 +425,153 @@ async function seed() {
   }
   console.log(`Seeded ${totalFac} faculties and ${totalProdi} study programs.`);
 
+  // 12. Connected End-to-End Dashboard Simulation Data (Loans, Fines, Reservations, Guest Stats, News)
+  await seedEndToEndDashboardData({
+    adminId,
+    externalMemberId,
+    studentMemberId,
+    lecturerMemberId,
+  });
+
   console.log("Seeding complete.");
   process.exit(0);
+}
+
+async function seedEndToEndDashboardData(ctx: {
+  adminId: string;
+  externalMemberId: string | null;
+  studentMemberId: string | null;
+  lecturerMemberId: string | null;
+}) {
+  const existingLoans = await db.query.loans.findMany({ limit: 1 });
+  const activeItems = await db.query.items.findMany({
+    where: and(eq(items.status, "available"), isNull(items.deletedAt)),
+    limit: 6,
+  });
+
+  const fmtDate = (d: Date) => d.toISOString().slice(0, 10);
+  const addDays = (base: Date, days: number) => {
+    const copy = new Date(base);
+    copy.setDate(copy.getDate() + days);
+    return copy;
+  };
+  const now = new Date();
+
+  if (existingLoans.length === 0 && activeItems.length >= 4 && ctx.studentMemberId && ctx.externalMemberId && ctx.lecturerMemberId) {
+    // Loan 1: Active approved loan (student) -> item marked loaned
+    await db.insert(loans).values({
+      memberId: ctx.studentMemberId,
+      itemId: activeItems[0].id,
+      loanDate: fmtDate(addDays(now, -2)),
+      dueDate: fmtDate(addDays(now, 5)),
+      status: "approved",
+      approvedBy: ctx.adminId,
+      notes: "Simulasi peminjaman aktif mahasiswa",
+    });
+    await db.update(items).set({ status: "loaned", updatedAt: now }).where(eq(items.id, activeItems[0].id));
+
+    // Loan 2: Overdue approved loan (external) + Unpaid Fine -> item marked loaned
+    const [overdueLoan] = await db.insert(loans).values({
+      memberId: ctx.externalMemberId,
+      itemId: activeItems[1].id,
+      loanDate: fmtDate(addDays(now, -12)),
+      dueDate: fmtDate(addDays(now, -5)),
+      status: "approved",
+      approvedBy: ctx.adminId,
+      notes: "Simulasi peminjaman terlambat anggota eksternal",
+    }).returning();
+    await db.update(items).set({ status: "loaned", updatedAt: now }).where(eq(items.id, activeItems[1].id));
+
+    await db.insert(fines).values({
+      loanId: overdueLoan.id,
+      amount: "5000.00",
+      status: "unpaid",
+    });
+
+    // Loan 3: Returned loan (lecturer) + Paid Fine + Transaction
+    const [returnedLoan] = await db.insert(loans).values({
+      memberId: ctx.lecturerMemberId,
+      itemId: activeItems[2].id,
+      loanDate: fmtDate(addDays(now, -15)),
+      dueDate: fmtDate(addDays(now, -8)),
+      returnDate: fmtDate(addDays(now, -6)),
+      status: "returned",
+      approvedBy: ctx.adminId,
+      returnStaffName: "Super Admin",
+      returnCondition: "good",
+      returnReceiptNo: "RC-2026-0001",
+    }).returning();
+
+    const [paidFine] = await db.insert(fines).values({
+      loanId: returnedLoan.id,
+      amount: "2000.00",
+      status: "paid",
+    }).returning();
+
+    await db.insert(transactions).values({
+      fineId: paidFine.id,
+      paymentMethod: "cash",
+      confirmedBy: ctx.adminId,
+      paidAt: fmtDate(addDays(now, -6)),
+    });
+
+    // Loan 4: Pending request (student) ready to approve in Circulation Dashboard
+    await db.insert(loans).values({
+      memberId: ctx.studentMemberId,
+      itemId: activeItems[3].id,
+      loanDate: fmtDate(now),
+      dueDate: fmtDate(addDays(now, 7)),
+      status: "pending",
+      notes: "Menunggu konfirmasi petugas di meja sirkulasi",
+    });
+
+    await db.execute(
+      sql`UPDATE bibliographies SET stock = (SELECT count(*) FROM items WHERE items.bibliography_id = bibliographies.id AND items.status = 'available' AND items.deleted_at IS NULL) WHERE deleted_at IS NULL`
+    );
+    console.log("Seeded connected E2E loans, fines, and transactions");
+  }
+
+  const existingReservations = await db.query.reservations.findMany({ limit: 1 });
+  if (existingReservations.length === 0 && activeItems.length >= 1 && ctx.lecturerMemberId) {
+    await db.insert(reservations).values({
+      memberId: ctx.lecturerMemberId,
+      bibliographyId: activeItems[0].bibliographyId,
+      status: "waiting",
+    });
+    console.log("Seeded sample reservation");
+  }
+
+  const existingGuests = await db.query.guestLogs.findMany({ limit: 1 });
+  if (existingGuests.length === 0) {
+    await seedGuestStats();
+  }
+
+  const existingNews = await db.query.news.findMany({ limit: 1 });
+  if (existingNews.length === 0) {
+    await db.insert(news).values([
+      {
+        title: "Jam Layanan UPT Perpustakaan UMC Semester Berjalan",
+        slug: "jam-layanan-upt-perpustakaan-umc",
+        category: "pengumuman",
+        excerpt: "Informasi jadwal operasional layanan sirkulasi, ruang baca, dan konsultasi repositori.",
+        content: "<p>UPT Perpustakaan Universitas Muhammadiyah Cirebon melayani peminjaman dan pengembalian koleksi setiap hari Senin sampai Sabtu pukul 08.00 - 16.00 WIB.</p>",
+        status: "published",
+        authorId: ctx.adminId,
+        publishedAt: now,
+      },
+      {
+        title: "Panduan Peminjaman Koleksi & Kartu Anggota Digital",
+        slug: "panduan-peminjaman-koleksi-kartu-digital",
+        category: "layanan",
+        excerpt: "Cara mengajukan kartu anggota digital dan meminjam koleksi buku melalui portal perpustakaan.",
+        content: "<p>Pemustaka dapat mengajukan kartu anggota melalui menu Profil dan melakukan pemindaian kode koleksi di meja sirkulasi.</p>",
+        status: "published",
+        authorId: ctx.adminId,
+        publishedAt: addDays(now, -3),
+      },
+    ]);
+    console.log("Seeded sample published news/announcements");
+  }
 }
 
 async function populateMinimumStock(targetCount = 10) {
