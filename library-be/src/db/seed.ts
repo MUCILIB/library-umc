@@ -3,9 +3,13 @@ import {
   Users, account as accountTable, members, categories, locations, vendors,
   publishers, languages, publicationPlaces, gmds,
   collectionTypes, authors, subjects, bibliographies, bibliographyAuthors,
-  bibliographySubjects, items, faculties, studyPrograms,
-  loans, fines, transactions, reservations, guestLogs, news
+  bibliographySubjects, bibliographyFaculties, bibliographyStudyPrograms,
+  bibliographyViews, bookmarks, items, faculties, studyPrograms,
+  loans, returnRequests, fines, transactions, reservations,
+  acquisitions, recommendations, logs, news,
+  repositoryProposals, repositoryDocumentPageRules, proposalReviewLogs
 } from "./schema";
+import { roleService } from "../modules/role/service/role.service";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { hashPassword } from "better-auth/crypto";
 import crypto from "crypto";
@@ -111,7 +115,7 @@ async function seed() {
     password: ADMIN_PASSWORD,
     role: "super_admin",
   });
-  const { memberId: externalMemberId } = await ensureSeedUser({
+  const { userId: externalUserId, memberId: externalMemberId } = await ensureSeedUser({
     defaultId: "external-seed-001",
     name: "Budi Santoso",
     email: "external@mucilib.ac.id",
@@ -125,7 +129,7 @@ async function seed() {
       phone: "081234567890",
     },
   });
-  await ensureSeedUser({
+  const { userId: staffUserId } = await ensureSeedUser({
     defaultId: "staff-seed-001",
     name: "Siti Aminah (Pustakawan)",
     email: "staff@mucilib.ac.id",
@@ -139,7 +143,7 @@ async function seed() {
       phone: "081234567891",
     },
   });
-  const { memberId: studentMemberId } = await ensureSeedUser({
+  const { userId: studentUserId, memberId: studentMemberId } = await ensureSeedUser({
     defaultId: "student-seed-001",
     name: "Ahmad Fauzi",
     email: "mahasiswa@mucilib.ac.id",
@@ -154,7 +158,7 @@ async function seed() {
       phone: "081234567892",
     },
   });
-  const { memberId: lecturerMemberId } = await ensureSeedUser({
+  const { userId: lecturerUserId, memberId: lecturerMemberId } = await ensureSeedUser({
     defaultId: "lecturer-seed-001",
     name: "Dr. Rina Hartono",
     email: "dosen@mucilib.ac.id",
@@ -425,13 +429,21 @@ async function seed() {
   }
   console.log(`Seeded ${totalFac} faculties and ${totalProdi} study programs.`);
 
-  // 12. Connected End-to-End Dashboard Simulation Data (Loans, Fines, Reservations, Guest Stats, News)
+  // 12. Connected End-to-End Dashboard Simulation Data
   await seedEndToEndDashboardData({
     adminId,
+    staffUserId,
+    externalUserId,
+    studentUserId,
+    lecturerUserId,
     externalMemberId,
     studentMemberId,
     lecturerMemberId,
   });
+
+  // 13. RBAC System Roles & Permissions (reuses authoritative RoleService defaults)
+  await roleService.ensureSystemRoles();
+  console.log("Ensured default RBAC system roles and permissions.");
 
   console.log("Seeding complete.");
   process.exit(0);
@@ -439,6 +451,10 @@ async function seed() {
 
 async function seedEndToEndDashboardData(ctx: {
   adminId: string;
+  staffUserId: string;
+  externalUserId: string;
+  studentUserId: string;
+  lecturerUserId: string;
   externalMemberId: string | null;
   studentMemberId: string | null;
   lecturerMemberId: string | null;
@@ -571,6 +587,274 @@ async function seedEndToEndDashboardData(ctx: {
       },
     ]);
     console.log("Seeded sample published news/announcements");
+  }
+
+  // Group A.1: bibliography_faculties & bibliography_study_programs
+  const allBibs = await db
+    .select({ id: bibliographies.id, title: bibliographies.title })
+    .from(bibliographies)
+    .where(isNull(bibliographies.deletedAt))
+    .orderBy(bibliographies.title);
+  const allProdis = await db
+    .select({ id: studyPrograms.id, facultyId: studyPrograms.facultyId, name: studyPrograms.name })
+    .from(studyPrograms)
+    .orderBy(studyPrograms.id);
+
+  if (allBibs.length > 0 && allProdis.length > 0) {
+    const existingBf = await db.query.bibliographyFaculties.findMany({ limit: 1 });
+    if (existingBf.length === 0) {
+      for (let i = 0; i < allBibs.length; i++) {
+        const sp = allProdis[i % allProdis.length];
+        await db
+          .insert(bibliographyFaculties)
+          .values({ bibliographyId: allBibs[i].id, facultyId: sp.facultyId })
+          .onConflictDoNothing();
+        await db
+          .insert(bibliographyStudyPrograms)
+          .values({ bibliographyId: allBibs[i].id, studyProgramId: sp.id })
+          .onConflictDoNothing();
+      }
+      console.log(`Linked ${allBibs.length} bibliographies to faculties and study programs`);
+    }
+  }
+
+  // Group A.2: bibliography_views & bookmarks
+  const existingViews = await db.query.bibliographyViews.findMany({ limit: 1 });
+  if (existingViews.length === 0 && allBibs.length > 0) {
+    const viewerIds: (string | null)[] = [
+      ctx.studentUserId,
+      ctx.lecturerUserId,
+      ctx.externalUserId,
+      null,
+    ];
+    const viewRows: (typeof bibliographyViews.$inferInsert)[] = [];
+    for (let i = 0; i < allBibs.length; i++) {
+      const viewsCount = 2 + (i % 5);
+      for (let v = 0; v < viewsCount; v++) {
+        viewRows.push({
+          bibliographyId: allBibs[i].id,
+          userId: viewerIds[(i + v) % viewerIds.length],
+          ipAddress: `127.0.0.${10 + ((i + v) % 40)}`,
+          viewedAt: addDays(now, -(v % 10)),
+        });
+      }
+    }
+    await db.insert(bibliographyViews).values(viewRows);
+    console.log(`Seeded ${viewRows.length} bibliography views`);
+  }
+
+  const existingBookmarks = await db.query.bookmarks.findMany({ limit: 1 });
+  if (existingBookmarks.length === 0 && allBibs.length >= 4) {
+    await db
+      .insert(bookmarks)
+      .values([
+        { userId: ctx.studentUserId, bibliographyId: allBibs[0].id },
+        { userId: ctx.studentUserId, bibliographyId: allBibs[1].id },
+        { userId: ctx.lecturerUserId, bibliographyId: allBibs[2].id },
+        { userId: ctx.externalUserId, bibliographyId: allBibs[3].id },
+      ])
+      .onConflictDoNothing();
+    console.log("Seeded sample bookmarks");
+  }
+
+  // Group A.3: return_requests, acquisitions, recommendations, logs
+  const existingReturnReq = await db.query.returnRequests.findMany({ limit: 1 });
+  if (existingReturnReq.length === 0) {
+    const approvedLoan = await db.query.loans.findFirst({
+      where: and(eq(loans.status, "approved"), isNull(loans.deletedAt)),
+    });
+    if (approvedLoan) {
+      await db.insert(returnRequests).values({
+        loanId: approvedLoan.id,
+        status: "pending",
+        requestedAt: now,
+      });
+      console.log("Seeded pending return request");
+    }
+  }
+
+  const existingAcq = await db.query.acquisitions.findMany({ limit: 1 });
+  if (existingAcq.length === 0 && allBibs.length > 0) {
+    const defaultVendor = await db.query.vendors.findFirst();
+    if (defaultVendor) {
+      const acqRows = allBibs.slice(0, 5).map((bib, idx) => ({
+        vendorId: defaultVendor.id,
+        bibliographyId: bib.id,
+        quantity: 3 + (idx % 3),
+        acquiredAt: fmtDate(addDays(now, -(30 + idx * 7))),
+      }));
+      await db.insert(acquisitions).values(acqRows);
+      console.log(`Seeded ${acqRows.length} acquisition records`);
+    }
+  }
+
+  const existingRecs = await db.query.recommendations.findMany({ limit: 1 });
+  if (existingRecs.length === 0) {
+    await db.insert(recommendations).values([
+      {
+        dosenId: ctx.lecturerUserId,
+        isbn: "978-602-04-9999-1",
+        title: "Arsitektur Microservices Modern",
+        author: "Rudi Hartono",
+        publisher: "Informatika",
+        reason: "Dibutuhkan untuk referensi mata kuliah Rekayasa Perangkat Lunak semester depan.",
+        status: "pending",
+      },
+      {
+        dosenId: ctx.lecturerUserId,
+        isbn: "978-602-04-8888-2",
+        title: "Metodologi Penelitian Kuantitatif Terapan",
+        author: "Prof. Wibowo",
+        publisher: "Erlangga",
+        reason: "Penunjang penyusunan skripsi mahasiswa tingkat akhir.",
+        status: "approved",
+      },
+      {
+        dosenId: ctx.lecturerUserId,
+        isbn: "978-602-04-7777-3",
+        title: "Pengantar Akuntansi Syariah",
+        author: "Dr. Sari",
+        publisher: "Gramedia",
+        reason: "Edisi lama sudah tersedia di koleksi referensi.",
+        status: "rejected",
+      },
+    ]);
+    console.log("Seeded 3 sample recommendations");
+  }
+
+  const existingLogs = await db.query.logs.findMany({ limit: 1 });
+  if (existingLogs.length === 0) {
+    const sampleLoan = await db.query.loans.findFirst({ where: isNull(loans.deletedAt) });
+    const sampleFine = await db.query.fines.findFirst({ where: isNull(fines.deletedAt) });
+    await db.insert(logs).values([
+      {
+        userId: ctx.adminId,
+        action: "create",
+        entity: "bibliography",
+        entityId: allBibs[0]?.id ?? "seed-bib",
+        ipAddress: "127.0.0.1",
+        detail: "Seed katalog bibliografi awal",
+      },
+      {
+        userId: ctx.staffUserId,
+        action: "approve",
+        entity: "loan",
+        entityId: sampleLoan?.id ?? "seed-loan",
+        ipAddress: "127.0.0.1",
+        detail: "Persetujuan peminjaman koleksi simulasi",
+      },
+      {
+        userId: ctx.adminId,
+        action: "update",
+        entity: "fine",
+        entityId: sampleFine?.id ?? "seed-fine",
+        ipAddress: "127.0.0.1",
+        detail: "Pencatatan status denda keterlambatan simulasi",
+      },
+    ]);
+    console.log("Seeded initial audit logs");
+  }
+
+  // Group A.4: repository_proposals, repository_document_page_rules, proposal_review_logs
+  const existingProposals = await db.query.repositoryProposals.findMany({ limit: 1 });
+  if (existingProposals.length === 0 && allProdis.length > 0) {
+    const sp = allProdis[0];
+    const dummyHashA = crypto.createHash("sha256").update("seed-proposal-2026-001").digest("hex");
+    const dummyHashB = crypto.createHash("sha256").update("seed-proposal-2026-002").digest("hex");
+
+    const [approvedProp] = await db
+      .insert(repositoryProposals)
+      .values({
+        proposalNumber: "REPO-2026-0001",
+        title: "Rancang Bangun Sistem Informasi Perpustakaan Berbasis Web di UMC",
+        abstract: "Penelitian ini merancang sistem informasi sirkulasi, katalogisasi, dan repositori digital berbasis web untuk meningkatkan efisiensi layanan UPT Perpustakaan UMC.",
+        keywords: ["perpustakaan", "sistem informasi", "web", "umc"],
+        authorUserId: ctx.studentUserId,
+        authorNim: "23010001",
+        authorName: "Ahmad Fauzi",
+        studyProgramId: sp.id,
+        advisorName1: "Dr. Rina Hartono",
+        documentCategory: "SKRIPSI",
+        chapter: "FULL_TEXT",
+        chapterTitle: "Naskah Lengkap",
+        status: "APPROVED",
+        storagePath: "proposals/seed-repo-2026-0001.pdf",
+        fileSize: 102400,
+        pageCount: 60,
+        fileHashSha256: dummyHashA,
+        reviewerUserId: ctx.adminId,
+        reviewNotes: "Dokumen lengkap dan disetujui untuk dipublikasikan di repositori.",
+        reviewedAt: addDays(now, -2),
+      })
+      .returning();
+
+    await db.insert(repositoryDocumentPageRules).values([
+      {
+        proposalId: approvedProp.id,
+        roleScope: "PUBLIC",
+        allowedStartPage: 1,
+        allowedEndPage: 5,
+        allowDownloadFull: false,
+        configuredBy: ctx.adminId,
+      },
+      {
+        proposalId: approvedProp.id,
+        roleScope: "STUDENT",
+        allowedStartPage: 1,
+        allowedEndPage: 15,
+        allowDownloadFull: false,
+        configuredBy: ctx.adminId,
+      },
+    ]);
+
+    await db.insert(proposalReviewLogs).values([
+      {
+        proposalId: approvedProp.id,
+        reviewerUserId: ctx.studentUserId,
+        action: "SUBMIT",
+        notes: "Pengajuan naskah akhir skripsi untuk verifikasi pustakawan.",
+        createdAt: addDays(now, -5),
+      },
+      {
+        proposalId: approvedProp.id,
+        reviewerUserId: ctx.adminId,
+        action: "APPROVE",
+        notes: "Disetujui dengan batas pratinjau halaman publik 1-5.",
+        createdAt: addDays(now, -2),
+      },
+    ]);
+
+    const [submittedProp] = await db
+      .insert(repositoryProposals)
+      .values({
+        proposalNumber: "REPO-2026-0002",
+        title: "Analisis Minat Baca Mahasiswa Terhadap Koleksi Buku Digital",
+        abstract: "Studi kuantitatif mengenai faktor pemanfaatan katalog digital dan layanan reservasi daring di kalangan mahasiswa.",
+        keywords: ["minat baca", "e-book", "literasi"],
+        authorUserId: ctx.studentUserId,
+        authorNim: "23010001",
+        authorName: "Ahmad Fauzi",
+        studyProgramId: sp.id,
+        advisorName1: "Dr. Rina Hartono",
+        documentCategory: "PROPOSAL",
+        chapter: "BAB_1",
+        chapterTitle: "Pendahuluan",
+        status: "SUBMITTED",
+        storagePath: "proposals/seed-repo-2026-0002.pdf",
+        fileSize: 51200,
+        pageCount: 18,
+        fileHashSha256: dummyHashB,
+      })
+      .returning();
+
+    await db.insert(proposalReviewLogs).values({
+      proposalId: submittedProp.id,
+      reviewerUserId: ctx.studentUserId,
+      action: "SUBMIT",
+      notes: "Pengajuan Bab 1 untuk tinjauan pustakawan.",
+      createdAt: addDays(now, -1),
+    });
+    console.log("Seeded 2 repository proposals with page rules and review logs");
   }
 }
 
