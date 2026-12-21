@@ -2,7 +2,6 @@ import { useState, useEffect } from "react";
 import { useParams, Link, useNavigate } from "react-router";
 import Navbar from "@/components/ui/navbar";
 import Footer from "@/components/Footer";
-import ReservationList from "@/components/ReservationList";
 import { authClient } from "@/utils/auth-client";
 import { useKatalogDetail } from "@/hooks/useKatalogDetail";
 import { useKatalogActions } from "@/hooks/useKatalogActions";
@@ -13,7 +12,6 @@ import {
   Share2,
   Bookmark,
   QrCode,
-  Calendar,
   ChevronRight,
   ArrowRight,
   Bell,
@@ -74,12 +72,10 @@ const KatalogDetail = () => {
     bibliography,
     userLoans,
     pendingRequests,
-    userReservation,
     loading,
     error,
     similarBooks,
     similarLoading,
-    setUserReservation,
     setPendingRequests,
   } = useKatalogDetail(id, currentUser, sessionLoading);
 
@@ -91,8 +87,6 @@ const KatalogDetail = () => {
 
   const {
     todayYmd,
-    showReservationList,
-    setShowReservationList,
     borrowLoading,
     showLoanForm,
     setShowLoanForm,
@@ -103,7 +97,6 @@ const KatalogDetail = () => {
     getBookStatus,
     isUserBorrowing,
     isUserPending,
-    isUserReserved,
     handleInputChange,
     handleBorrow,
     handleSubmitLoan,
@@ -113,8 +106,6 @@ const KatalogDetail = () => {
     currentUser,
     userLoans,
     pendingRequests,
-    userReservation,
-    setUserReservation,
     setPendingRequests,
   });
 
@@ -648,11 +639,6 @@ const KatalogDetail = () => {
                   <span className="w-1.5 h-1.5 rounded-full bg-yellow-500"></span>
                   Menunggu Persetujuan
                 </span>
-              ) : isUserReserved() ? (
-                <span className="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[9px] sm:text-[10px] font-bold flex items-center gap-1.5 bg-orange-50 text-orange-600">
-                  <span className="w-1.5 h-1.5 rounded-full bg-orange-500"></span>
-                  Buku Sudah Anda Reservasi
-                </span>
               ) : bookStatus === "empty" ? (
                 <span className="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[9px] sm:text-[10px] font-bold flex items-center gap-1.5 bg-red-50 text-primary">
                   <span className="w-1.5 h-1.5 rounded-full bg-red-500"></span>
@@ -853,8 +839,8 @@ const KatalogDetail = () => {
               <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 mt-6 sm:mt-auto">
                 <button
                   onClick={handleBorrow}
-                  disabled={borrowLoading || isBorrowing}
-                  className="w-full sm:flex-1 bg-primary hover:bg-primary/90 disabled:bg-slate-200 disabled:cursor-not-allowed text-white py-3 sm:py-3.5 rounded-xl font-bold flex items-center justify-center gap-2 text-xs sm:text-sm transition-all active:scale-[0.98]"
+                  disabled={borrowLoading || isBorrowing || bookStatus === "borrowed" || bookStatus === "empty"}
+                  className="w-full sm:flex-1 bg-primary hover:bg-primary/90 disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white py-3 sm:py-3.5 rounded-xl font-bold flex items-center justify-center gap-2 text-xs sm:text-sm transition-all active:scale-[0.98]"
                 >
                   {borrowLoading ? (
                     <>
@@ -869,13 +855,13 @@ const KatalogDetail = () => {
                     <>
                       <Clock size={16} className="sm:size-[18px]" /> Menunggu Persetujuan
                     </>
-                  ) : isUserReserved() ? (
+                  ) : bookStatus === "borrowed" ? (
                     <>
-                      <Calendar size={16} className="sm:size-[18px]" /> Sudah Reservasi
+                      <Clock size={16} className="sm:size-[18px]" /> Sedang Dipinjam
                     </>
-                  ) : bookStatus === "borrowed" || bookStatus === "empty" ? (
+                  ) : bookStatus === "empty" ? (
                     <>
-                      <Calendar size={16} className="sm:size-[18px]" /> Reservasi Buku
+                      <Clock size={16} className="sm:size-[18px]" /> Stok Kosong
                     </>
                   ) : (
                     <>
@@ -1091,7 +1077,7 @@ const KatalogDetail = () => {
                         />
                       </button>
 
-                      {/* Tombol Aksi: Lihat Detail / Lakukan Reservasi */}
+                      {/* Tombol Aksi: Lihat Detail */}
                       {status === "available" ? (
                         <button
                           type="button"
@@ -1127,7 +1113,7 @@ const KatalogDetail = () => {
                           }}
                           className="flex-1 min-w-0 inline-flex items-center justify-center gap-1 sm:gap-1.5 py-1.5 px-2 sm:px-3 rounded-lg text-[10px] sm:text-[11px] font-bold text-[#9D171D] bg-[#FDF2F2] hover:bg-[#FCE8E8] transition-colors cursor-pointer"
                         >
-                          <span className="truncate">Lakukan Reservasi</span>
+                          <span className="truncate">Sedang Dipinjam</span>
                         </button>
                       )}
                     </div>
@@ -1138,15 +1124,6 @@ const KatalogDetail = () => {
           )}
         </div>
       </div>
-
-      {/* Modal Daftar Reservasi User */}
-      {currentUser && (
-        <ReservationList
-          isOpen={showReservationList}
-          onClose={() => setShowReservationList(false)}
-          memberId={currentUser.memberId}
-        />
-      )}
 
       {/* Reader Modal untuk E-Book */}
       {bibliography && isEbook && (

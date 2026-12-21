@@ -6,7 +6,6 @@ import {
   DownloadCloud,
   UploadCloud,
   Globe,
-  Layers,
   ArrowRight,
   Calendar,
   TrendingUp
@@ -212,14 +211,6 @@ export default function DashboardSection({
       icon: Clock,
       color: "text-orange-600 dark:text-orange-400",
       bg: "bg-orange-50 dark:bg-orange-950/60"
-    },
-    {
-      title: "Antrean Reservasi",
-      value: (displayStats.waitingReservations || 0).toLocaleString("id-ID"),
-      subtitle: "Menunggu verifikasi admin",
-      icon: Layers,
-      color: "text-amber-600 dark:text-amber-400",
-      bg: "bg-amber-50 dark:bg-amber-950/60"
     },
     {
       title: "Pendapatan Denda",

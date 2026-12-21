@@ -56,7 +56,7 @@ export function ExtendModalContent({
         <div className="space-y-1">
           <p className="font-bold">Ketentuan Perpanjangan (Maksimal 1 Kali)</p>
           <p className="text-muted-foreground text-[11px] leading-relaxed">
-            Setiap peminjaman hanya dapat diperpanjang maksimal 1 kali (+7 hari dari batas kembali saat ini). Pastikan buku tidak melewati batas waktu dan tidak dalam antrean reservasi anggota lain.
+            Setiap peminjaman hanya dapat diperpanjang maksimal 1 kali (+7 hari dari batas kembali saat ini). Pastikan buku tidak melewati batas waktu.
           </p>
         </div>
       </div>

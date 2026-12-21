@@ -1,10 +1,10 @@
 import { useState, useEffect, useCallback } from "react";
 import { API_BASE_URL } from "../utils/api-config";
 import { cleanIsbn } from "../utils/format";
-import type { Bibliography, Reservation } from "../types";
+import type { Bibliography } from "../types";
 // ponytail: only 2 lines changed, global var replaced raw env var
 
-export type { Bibliography, Reservation } from "../types";
+export type { Bibliography } from "../types";
 
 // ==========================================
 // INTERNAL TYPES (milik hook ini saja)
@@ -19,7 +19,6 @@ interface CurrentUser {
 
 interface UseBookListReturn {
   bibliographies: Bibliography[];
-  userReservations: Reservation[];
   loading: boolean;
   error: string | null;
   refetch: () => Promise<void>;
@@ -30,10 +29,9 @@ interface UseBookListReturn {
 // ==========================================
 
 export function useBookList(
-  currentUser?: CurrentUser | null
+  _currentUser?: CurrentUser | null
 ): UseBookListReturn {
   const [bibliographies, setBibliographies] = useState<Bibliography[]>([]);
-  const [userReservations, setUserReservations] = useState<Reservation[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -101,44 +99,19 @@ export function useBookList(
     setBibliographies(mapped);
   };
 
-  const fetchMyReservations = async () => {
-    try {
-      const response = await fetch(`${API_BASE_URL}/api/reservations/my`, {
-        credentials: "include"
-      });
-
-      if (!response.ok) return;
-
-      const json = await response.json();
-      if (json.success && Array.isArray(json.data)) {
-        setUserReservations(json.data);
-      }
-    } catch {
-      console.warn("[useBookList] Gagal mengambil reservasi user");
-    }
-  };
-
-  const userId = currentUser?.id;
-
   const fetchAll = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
 
       await fetchBibliographies();
-
-      if (userId) {
-        await fetchMyReservations();
-      } else {
-        setUserReservations([]);
-      }
     } catch (err) {
       console.error("[useBookList] Fetch error:", err);
       setError(err instanceof Error ? err.message : "Gagal mengambil data");
     } finally {
       setLoading(false);
     }
-  }, [userId]);
+  }, []);
 
   useEffect(() => {
     fetchAll();
@@ -146,7 +119,6 @@ export function useBookList(
 
   return {
     bibliographies,
-    userReservations,
     loading,
     error,
     refetch: fetchAll

@@ -1,5 +1,5 @@
 // src/types/bibliography.ts
-// Tipe-tipe yang berkaitan dengan bibliografi buku (public catalog & reservasi)
+// Tipe-tipe yang berkaitan dengan bibliografi buku (public catalog & peminjaman)
 
 // ==========================================
 // BIBLIOGRAPHY
@@ -71,22 +71,6 @@ export interface Bibliography {
   };
   createdAt?: string;
   updatedAt?: string;
-}
-
-// ==========================================
-// RESERVATION
-// ==========================================
-
-export type ReservationStatus = "waiting" | "fulfilled" | "canceled";
-
-/** Struktur reservasi dari GET /api/reservations/my */
-export interface Reservation {
-  id: string;
-  memberId: string;
-  bibliographyId: string;
-  status: ReservationStatus;
-  createdAt: string;
-  updatedAt: string;
 }
 
 // ==========================================

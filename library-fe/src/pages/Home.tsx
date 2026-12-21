@@ -252,7 +252,7 @@ export default function Home() {
                 Pinjam Buku
               </h2>
               <p className="text-[10px] sm:text-xs text-slate-400 dark:text-muted-foreground leading-snug sm:leading-relaxed line-clamp-2">
-                Kelola peminjaman buku fisik dan akses reservasi koleksi
+                Kelola peminjaman dan riwayat koleksi buku fisik
               </p>
             </div>
           </Link>

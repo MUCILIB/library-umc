@@ -1,20 +1,16 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import loanService from "@/services/loanService";
-import reservationService from "@/services/reservationService";
 import { useToast } from "@/hooks/useToast";
 import { triggerBadgeRefresh } from "@/hooks/dashboard/useDashboardBadges";
 import { getItemStatusLabel } from "@/utils/itemStatus";
 import type { Bibliography, LibraryUser, LoanRequest } from "@/types";
-import type { Reservation } from "@/services/reservationService";
 
 interface UseKatalogActionsProps {
   bibliography: Bibliography | null;
   currentUser: LibraryUser | null;
   userLoans: LoanRequest[];
   pendingRequests: LoanRequest[];
-  userReservation: Reservation | null;
-  setUserReservation: React.Dispatch<React.SetStateAction<Reservation | null>>;
   setPendingRequests: React.Dispatch<React.SetStateAction<LoanRequest[]>>;
 }
 
@@ -23,14 +19,11 @@ export function useKatalogActions({
   currentUser,
   userLoans,
   pendingRequests,
-  userReservation,
-  setUserReservation,
   setPendingRequests,
 }: UseKatalogActionsProps) {
   const navigate = useNavigate();
   const toast = useToast();
 
-  const [showReservationList, setShowReservationList] = useState(false);
   const [borrowLoading, setBorrowLoading] = useState(false);
   const [showLoanForm, setShowLoanForm] = useState(false);
 
@@ -57,7 +50,6 @@ export function useKatalogActions({
     | "available"
     | "borrowed"
     | "maintenance"
-    | "reserved"
     | "empty" => {
     if (bibliography?.items && bibliography.items.length > 0) {
       const availableItems = bibliography.items.filter(
@@ -93,7 +85,6 @@ export function useKatalogActions({
 
   const isUserBorrowing = (): boolean => userLoans.length > 0;
   const isUserPending = (): boolean => pendingRequests.length > 0;
-  const isUserReserved = (): boolean => !!userReservation;
 
   const selectedLoanItem = bibliography?.items?.find(
     (i) => i.id === loanFormData.itemId,
@@ -137,45 +128,6 @@ export function useKatalogActions({
     }
   };
 
-  const handleReserve = async () => {
-    if (!currentUser || !bibliography?.id) return;
-
-    setBorrowLoading(true);
-    const bibliographyId = bibliography.id;
-    const loadingId = toast.loading(
-      "Memproses",
-      "Mendaftarkan ke antrian reservasi...",
-    );
-    try {
-      await reservationService.createReservation(bibliographyId);
-      toast.removeToast(loadingId);
-      toast.success(
-        "Berhasil",
-        "Anda telah masuk dalam antrian reservasi. Kami akan memberitahu Anda via email jika buku sudah tersedia.",
-      );
-      setShowReservationList(true);
-
-      setUserReservation({
-        id: "new",
-        memberId: currentUser.memberId || "",
-        bibliographyId: bibliographyId,
-        status: "waiting",
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      });
-    } catch (error) {
-      toast.removeToast(loadingId);
-      toast.error(
-        "Gagal",
-        error instanceof Error
-          ? error.message
-          : "Terjadi kesalahan saat membuat reservasi",
-      );
-    } finally {
-      setBorrowLoading(false);
-    }
-  };
-
   const handleBorrow = () => {
     if (!currentUser) {
       toast.warning("Auth", "Silakan login terlebih dahulu untuk meminjam");
@@ -210,11 +162,10 @@ export function useKatalogActions({
       return;
     }
     if (getBookStatus() === "empty" || getBookStatus() === "borrowed") {
-      if (
-        confirm("Buku sedang tidak tersedia. Ingin masuk antrian reservasi?")
-      ) {
-        handleReserve();
-      }
+      toast.warning(
+        "Stok Kosong",
+        "Buku sedang tidak tersedia untuk dipinjam saat ini.",
+      );
       return;
     }
     const itemsList = bibliography?.items || [];
@@ -365,8 +316,6 @@ export function useKatalogActions({
 
   return {
     todayYmd: defaultLoanDate,
-    showReservationList,
-    setShowReservationList,
     borrowLoading,
     showLoanForm,
     setShowLoanForm,
@@ -377,10 +326,8 @@ export function useKatalogActions({
     getBookStatus,
     isUserBorrowing,
     isUserPending,
-    isUserReserved,
     handleInputChange,
     handleBorrow,
-    handleReserve,
     handleSubmitLoan,
     handleCheckLoans,
   };

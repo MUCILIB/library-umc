@@ -2,9 +2,6 @@ import { useState, useEffect } from "react";
 import { API_BASE_URL } from "@/utils/api-config";
 import { cleanIsbn } from "@/utils/format";
 import loanService from "@/services/loanService";
-import reservationService, {
-  type Reservation,
-} from "@/services/reservationService";
 import type { Bibliography, LibraryUser, LoanRequest } from "@/types";
 
 function mapRawBibliography(item: any): Bibliography {
@@ -47,9 +44,6 @@ export function useKatalogDetail(
   const [bibliography, setBibliography] = useState<Bibliography | null>(null);
   const [userLoans, setUserLoans] = useState<LoanRequest[]>([]);
   const [pendingRequests, setPendingRequests] = useState<LoanRequest[]>([]);
-  const [userReservation, setUserReservation] = useState<Reservation | null>(
-    null,
-  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -104,16 +98,6 @@ export function useKatalogDetail(
               console.error("Error fetching member loans:", err);
               setPendingRequests([]);
               setUserLoans([]);
-            }
-
-            try {
-              const reservations = await reservationService.getMyReservations();
-              const activeRes = reservations.find(
-                (r) => r.bibliographyId === id && r.status === "waiting",
-              );
-              setUserReservation(activeRes || null);
-            } catch (err) {
-              console.error("Error fetching reservation:", err);
             }
           }
         } else {
@@ -213,12 +197,10 @@ export function useKatalogDetail(
     bibliography,
     userLoans,
     pendingRequests,
-    userReservation,
     loading,
     error,
     similarBooks,
     similarLoading,
-    setUserReservation,
     setPendingRequests,
   };
 }

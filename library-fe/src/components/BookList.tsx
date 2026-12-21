@@ -534,7 +534,7 @@ const BookList = ({
                     />
                   </button>
 
-                  {/* Tombol Aksi: Lihat Detail / Lakukan Reservasi */}
+                  {/* Tombol Aksi: Lihat Detail */}
                   {status === "available" ? (
                     <button
                       type="button"
@@ -567,7 +567,7 @@ const BookList = ({
                       }}
                       className="flex-1 min-w-0 inline-flex items-center justify-center gap-1 sm:gap-1.5 py-1.5 px-2 sm:px-3 rounded-lg text-[10px] sm:text-[11px] font-bold text-[#9D171D] bg-[#FDF2F2] hover:bg-[#FCE8E8] transition-colors cursor-pointer"
                     >
-                      <span className="truncate">Lakukan Reservasi</span>
+                      <span className="truncate">Sedang Dipinjam</span>
                     </button>
                   )}
                 </div>

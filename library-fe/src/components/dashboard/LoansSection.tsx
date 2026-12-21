@@ -2,7 +2,6 @@
 import { useState, useEffect } from "react";
 import { TablePagination } from "@/components/common/TablePagination";
 import { useNavigate } from "react-router";
-import reservationService, { type Reservation } from "@/services/reservationService";
 import loanService from "@/services/loanService";
 import { 
   Clock,
@@ -18,7 +17,6 @@ import {
   Download,
   Loader2,
   FileDown,
-  Bookmark,
   Printer,
   PlusCircle,
 } from "lucide-react";
@@ -128,11 +126,9 @@ export default function LoansSection({ searchTerm, onSearchChange }: LoansSectio
   const { canEdit } = useRolePermissions();
   const [loans, setLoans] = useState<Loan[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<"all" | "pending" | "approved" | "returned" | "pending_extension" | "reservations" | "overdue">("all");
-  const [reservations, setReservations] = useState<Reservation[]>([]);
+  const [filter, setFilter] = useState<"all" | "pending" | "approved" | "returned" | "pending_extension" | "overdue">("all");
   const [summaryStats, setSummaryStats] = useState({
     pending: 0,
-    reservations: 0,
     approved: 0,
     returned: 0,
     overdue: 0,
@@ -205,10 +201,9 @@ export default function LoansSection({ searchTerm, onSearchChange }: LoansSectio
 
   const fetchSummaryStats = async () => {
     try {
-      const [loansRes, reservationsList] = await Promise.all([
-        fetch(`${API_BASE_URL}/api/loans?limit=200`, { credentials: "include" }),
-        reservationService.getAllReservations({ status: "waiting" }).catch(() => [])
-      ]);
+      const loansRes = await fetch(`${API_BASE_URL}/api/loans?limit=200`, {
+        credentials: "include",
+      });
 
       const loansData = await loansRes.json();
       const allLoans: Loan[] = (loansData.success && Array.isArray(loansData.data)) ? loansData.data : [];
@@ -216,7 +211,6 @@ export default function LoansSection({ searchTerm, onSearchChange }: LoansSectio
 
       setSummaryStats({
         pending: allLoans.filter((l) => l?.status === "pending").length,
-        reservations: Array.isArray(reservationsList) ? reservationsList.length : 0,
         approved: allLoans.filter((l) => {
           if (!l || (l.status !== "approved" && l.status !== "extended") || !l.dueDate) return false;
           return new Date(l.dueDate).setHours(0, 0, 0, 0) >= todayMidnight;
@@ -259,12 +253,6 @@ export default function LoansSection({ searchTerm, onSearchChange }: LoansSectio
     setLoading(true);
     setError(null);
     try {
-      if (filter === "reservations") {
-        const resList = await reservationService.getAllReservations({ status: "waiting" });
-        setReservations(resList);
-        setLoading(false);
-        return;
-      }
       let statusParam = "";
       if (filter === "pending_extension" || filter === "overdue") {
         statusParam = "?status=approved";
@@ -501,7 +489,7 @@ export default function LoansSection({ searchTerm, onSearchChange }: LoansSectio
   };
 
   // Filter dengan pengecekan keamanan
-  const filteredLoans = filter === "reservations" ? [] : (Array.isArray(loans) 
+  const filteredLoans = Array.isArray(loans)
     ? loans.filter(loan => {
         if (!loan) return false;
         
@@ -534,29 +522,12 @@ export default function LoansSection({ searchTerm, onSearchChange }: LoansSectio
                borrowerName.includes(searchLower) ||
                borrowerNim.includes(searchTerm);
       })
-    : []);
-
-  const filteredReservations = filter === "reservations" ? (Array.isArray(reservations)
-    ? reservations.filter(res => {
-        if (!res) return false;
-        const bookTitle = res.bibliography?.title?.toLowerCase() || '';
-        const borrowerName = res.member?.user?.name?.toLowerCase() || '';
-        const borrowerNim = res.member?.nimNidn?.toString() || '';
-        const searchLower = searchTerm.toLowerCase();
-        return bookTitle.includes(searchLower) ||
-               borrowerName.includes(searchLower) ||
-               borrowerNim.includes(searchTerm);
-      })
-    : []) : [];
+    : [];
 
   // Pagination Logic
-  const totalCount = filter === "reservations" ? filteredReservations.length : filteredLoans.length;
+  const totalCount = filteredLoans.length;
   const totalPages = Math.max(1, Math.ceil(totalCount / itemsPerPage));
   const paginatedLoans = filteredLoans.slice(
-    (currentPage - 1) * itemsPerPage,
-    currentPage * itemsPerPage
-  );
-  const paginatedReservations = filteredReservations.slice(
     (currentPage - 1) * itemsPerPage,
     currentPage * itemsPerPage
   );
@@ -603,7 +574,6 @@ export default function LoansSection({ searchTerm, onSearchChange }: LoansSectio
                       | "all"
                       | "pending"
                       | "pending_extension"
-                      | "reservations"
                       | "approved"
                       | "returned"
                       | "overdue"
@@ -617,7 +587,6 @@ export default function LoansSection({ searchTerm, onSearchChange }: LoansSectio
                   <SelectItem value="all">Semua Status</SelectItem>
                   <SelectItem value="pending">Menunggu Persetujuan</SelectItem>
                   <SelectItem value="pending_extension">Menunggu Perpanjangan</SelectItem>
-                  <SelectItem value="reservations">Antrean Reservasi</SelectItem>
                   <SelectItem value="approved">Sedang Dipinjam</SelectItem>
                   <SelectItem value="returned">Dikembalikan</SelectItem>
                   <SelectItem value="overdue">Terlambat</SelectItem>
@@ -669,7 +638,7 @@ export default function LoansSection({ searchTerm, onSearchChange }: LoansSectio
 
         {/* Stats Row */}
         <div className="p-6 md:px-8 border-b border-border/80">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             {[
               {
                 key: "pending" as const,
@@ -677,13 +646,6 @@ export default function LoansSection({ searchTerm, onSearchChange }: LoansSectio
                 value: summaryStats.pending,
                 icon: Clock,
                 badgeStyle: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20",
-              },
-              {
-                key: "reservations" as const,
-                label: "Antrean Reservasi",
-                value: summaryStats.reservations,
-                icon: Bookmark,
-                badgeStyle: "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20",
               },
               {
                 key: "approved" as const,
@@ -761,132 +723,6 @@ export default function LoansSection({ searchTerm, onSearchChange }: LoansSectio
                 <Skeleton key={i} className="h-[180px] w-full rounded-xl" />
               ))}
             </div>
-          ) : filter === "reservations" ? (
-            paginatedReservations.length === 0 ? (
-              <div className="h-full min-h-[300px] flex flex-col items-center justify-center text-center text-muted-foreground">
-                <Clock className="w-12 h-12 mb-4 opacity-20" />
-                <p className="text-sm font-bold text-muted-foreground">
-                  {searchTerm ? "Tidak ada hasil reservasi" : "Tidak ada antrean reservasi saat ini"}
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {paginatedReservations.map((res) => (
-                  <div
-                    key={res.id}
-                    className="rounded-xl border border-border bg-card p-5 sm:p-6 shadow-2xs hover:border-border/90 hover:shadow-sm transition-all space-y-4"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border/70">
-                      <div className="flex items-center gap-2 text-xs">
-                        <span className="font-mono font-bold px-2 py-0.5 rounded bg-muted text-foreground border border-border/80">
-                          #RES-{res.id.slice(0, 8).toUpperCase()}
-                        </span>
-                        <span className="text-muted-foreground text-[11px]">
-                          {res.createdAt ? `Diajukan: ${new Date(res.createdAt).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}` : ""}
-                        </span>
-                      </div>
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">
-                        <Clock size={12} />
-                        Antrean Reservasi
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                      {/* Detail Bahan Pustaka */}
-                      <div className="lg:col-span-7 min-w-0 overflow-hidden rounded-xl border border-border/70 bg-muted/10 p-4 space-y-3">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-1">
-                              Bahan Pustaka yang Dipesan
-                            </span>
-                            <h4 className="font-bold text-foreground text-sm sm:text-base leading-snug break-words [overflow-wrap:anywhere]">
-                              {res.bibliography?.title || "Judul tidak tersedia"}
-                            </h4>
-                            <p className="text-xs text-muted-foreground font-medium mt-0.5 break-words [overflow-wrap:anywhere]">
-                              {res.bibliography?.author || "Penulis tidak tersedia"}
-                            </p>
-                          </div>
-                          <span className="shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded bg-muted text-muted-foreground border border-border/70">
-                            {res.bibliography?.type === "ebook" ? "E-Book" : "Buku Fisik"}
-                          </span>
-                        </div>
-
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2.5 border-t border-border/50 text-xs">
-                          <div className="min-w-0">
-                            <span className="text-[10px] font-medium text-muted-foreground block">ISBN / ISSN</span>
-                            <span className="font-mono font-semibold text-foreground block break-all">
-                              {res.bibliography?.isbnIssn || res.bibliography?.isbn || "-"}
-                            </span>
-                          </div>
-                          <div className="min-w-0">
-                            <span className="text-[10px] font-medium text-muted-foreground block">Nomor Panggil</span>
-                            <span className="font-mono font-semibold text-foreground block break-words [overflow-wrap:anywhere]">
-                              {res.bibliography?.callNumber || res.bibliography?.classification || "-"}
-                            </span>
-                          </div>
-                          <div className="min-w-0">
-                            <span className="text-[10px] font-medium text-muted-foreground block">Penerbit &amp; Tahun</span>
-                            <span className="font-medium text-foreground block break-words [overflow-wrap:anywhere]">
-                              {[
-                                res.bibliography?.publisher,
-                                res.bibliography?.publicationYear ?? res.bibliography?.publishYear,
-                              ]
-                                .filter(Boolean)
-                                .join(" • ") || "-"}
-                            </span>
-                          </div>
-                          <div className="min-w-0">
-                            <span className="text-[10px] font-medium text-muted-foreground block">Ketersediaan Stok</span>
-                            <span className="font-semibold text-amber-700 dark:text-amber-400 block break-words">
-                              {res.bibliography?.availableItems ?? res.bibliography?.stock ?? 0} /{" "}
-                              {res.bibliography?.totalItems ?? 0} tersedia
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Detail Pemustaka */}
-                      <div className="lg:col-span-5 min-w-0 overflow-hidden rounded-xl border border-border/70 bg-muted/20 p-4 space-y-3">
-                        <div className="min-w-0">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-1">
-                            Identitas Pemustaka
-                          </span>
-                          <h4 className="font-bold text-foreground text-sm leading-snug break-words [overflow-wrap:anywhere]">
-                            {res.member?.user?.name || "Nama tidak tersedia"}
-                          </h4>
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2.5 border-t border-border/50 text-xs">
-                          <div className="min-w-0">
-                            <span className="text-[10px] font-medium text-muted-foreground block">NIM / NIDN</span>
-                            <span className="font-mono font-semibold text-foreground block break-all">
-                              {res.member?.nimNidn || "-"}
-                            </span>
-                          </div>
-                          <div className="min-w-0">
-                            <span className="text-[10px] font-medium text-muted-foreground block">No. Kartu Anggota</span>
-                            <span className="font-mono font-semibold text-foreground block break-all">
-                              {res.member?.cardNumber || "-"}
-                            </span>
-                          </div>
-                          {(res.member?.faculty || res.member?.studyProgram) && (
-                            <div className="sm:col-span-2 min-w-0">
-                              <span className="text-[10px] font-medium text-muted-foreground block">
-                                Fakultas &amp; Program Studi
-                              </span>
-                              <span className="font-medium text-foreground block break-words [overflow-wrap:anywhere]">
-                                {[res.member?.faculty, res.member?.studyProgram]
-                                  .filter(Boolean)
-                                  .join(" • ")}
-                              </span>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )
           ) : paginatedLoans.length === 0 ? (
             <EmptyState
               icon={BookOpen}

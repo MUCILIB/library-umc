@@ -30,12 +30,6 @@ vi.mock("@/services/loanService", () => ({
   },
 }));
 
-vi.mock("@/services/reservationService", () => ({
-  default: {
-    createReservation: vi.fn().mockResolvedValue({}),
-  },
-}));
-
 const wrapper = ({ children }: { children: ReactNode }) =>
   createElement(MemoryRouter, null, children);
 
@@ -75,8 +69,6 @@ describe("useKatalogActions - pemilihan kode eksemplar", () => {
           currentUser: mockUser,
           userLoans: [],
           pendingRequests: [],
-          userReservation: null,
-          setUserReservation: vi.fn(),
           setPendingRequests: vi.fn(),
         }),
       { wrapper }
@@ -110,8 +102,6 @@ describe("useKatalogActions - pemilihan kode eksemplar", () => {
           currentUser: mockUser,
           userLoans: [],
           pendingRequests: [],
-          userReservation: null,
-          setUserReservation: vi.fn(),
           setPendingRequests: vi.fn(),
         }),
       { wrapper }
@@ -146,8 +136,6 @@ describe("useKatalogActions - pemilihan kode eksemplar", () => {
           currentUser: mockUser,
           userLoans: [],
           pendingRequests: [],
-          userReservation: null,
-          setUserReservation: vi.fn(),
           setPendingRequests: vi.fn(),
         }),
       { wrapper }
