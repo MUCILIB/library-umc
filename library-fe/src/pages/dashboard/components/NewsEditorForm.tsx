@@ -16,6 +16,8 @@ import {
   User,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
+import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import Modal from "@/components/ui/modal";
@@ -561,16 +563,35 @@ export default function NewsEditorForm({ id, onBack, onSuccess }: NewsEditorForm
                 </span>
                 <span className="text-[10px] text-muted-foreground">WIB</span>
               </label>
-              <input
-                id="news-publish-date"
-                type="datetime-local"
-                value={publishedAt}
-                onChange={(e) => {
-                  setPublishedAt(e.target.value);
-                  setIsDirty(true);
-                }}
-                className="w-full text-xs bg-muted/20 border border-border rounded-xl px-3 py-2 text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary font-mono"
-              />
+              <div className="grid grid-cols-[minmax(0,1fr)_88px] gap-2">
+                <DatePicker
+                  id="news-publish-date"
+                  value={publishedAt ? publishedAt.split("T")[0] : ""}
+                  onChange={(datePart) => {
+                    const timePart = publishedAt?.includes("T") ? publishedAt.split("T")[1].slice(0, 5) : "08:00";
+                    setPublishedAt(datePart ? `${datePart}T${timePart}` : "");
+                    setIsDirty(true);
+                  }}
+                  placeholder="Pilih tanggal"
+                  clearable
+                  className="h-9 text-xs bg-muted/20 border-border rounded-xl"
+                />
+                <Input
+                  type="text"
+                  aria-label="Jam tayang (HH:mm)"
+                  placeholder="HH:mm"
+                  maxLength={5}
+                  value={publishedAt?.includes("T") ? publishedAt.split("T")[1].slice(0, 5) : ""}
+                  disabled={!publishedAt}
+                  onChange={(e) => {
+                    const datePart = publishedAt.split("T")[0];
+                    const rawTime = e.target.value.replace(/[^0-9:]/g, "").slice(0, 5);
+                    setPublishedAt(`${datePart}T${rawTime}`);
+                    setIsDirty(true);
+                  }}
+                  className="h-9 text-xs bg-muted/20 border-border rounded-xl font-mono text-center px-2"
+                />
+              </div>
               <p className="text-[11px] text-muted-foreground/70">
                 Kosongkan untuk otomatis menggunakan waktu saat ini ketika diterbitkan.
               </p>

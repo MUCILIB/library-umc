@@ -11,6 +11,7 @@ import {
   Loader2,
 } from "lucide-react";
 import Modal from "@/components/ui/modal";
+import { DatePicker } from "@/components/ui/date-picker";
 import {
   Select,
   SelectContent,
@@ -564,11 +565,12 @@ export default function ExportReportModal({
                 <label className="mb-1 block text-xs font-medium text-muted-foreground">
                   Dari Tanggal
                 </label>
-                <input
-                  type="date"
+                <DatePicker
                   value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className="w-full rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                  onChange={setStartDate}
+                  placeholder="Pilih tanggal"
+                  clearable
+                  className="h-8 rounded-lg border-border bg-card px-2.5 text-xs"
                 />
               </div>
 
@@ -576,11 +578,13 @@ export default function ExportReportModal({
                 <label className="mb-1 block text-xs font-medium text-muted-foreground">
                   Sampai Tanggal
                 </label>
-                <input
-                  type="date"
+                <DatePicker
                   value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  className="w-full rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                  onChange={setEndDate}
+                  min={startDate || undefined}
+                  placeholder="Pilih tanggal"
+                  clearable
+                  className="h-8 rounded-lg border-border bg-card px-2.5 text-xs"
                 />
               </div>
             </div>

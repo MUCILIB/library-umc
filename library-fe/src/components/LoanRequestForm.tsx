@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CheckCircle, XCircle, AlertCircle, Calendar, FileText, X } from 'lucide-react';
+import { DatePicker } from "@/components/ui/date-picker";
 
 interface LoanRequestFormProps {
   isOpen: boolean;
@@ -162,15 +163,16 @@ const LoanRequestForm = ({
                   <Calendar size={16} className="text-primary" />
                   Mulai Pinjam
                 </label>
-                <input
-                  type="date"
-                  name="loanDate"
+                <DatePicker
                   value={loanFormData.loanDate}
-                  onChange={handleInputChange}
+                  onChange={(val) =>
+                    handleInputChange({
+                      target: { name: "loanDate", value: val },
+                    } as React.ChangeEvent<HTMLInputElement>)
+                  }
                   min={todayYmd}
                   max={todayYmd}
-                  className="w-full px-4 py-3 bg-white border-2 border-border rounded-xl text-foreground font-medium focus:border-primary/20 focus:ring-4 focus:ring-primary/10 outline-none transition-all"
-                  required
+                  className="h-12 bg-background border-2 border-border rounded-xl text-foreground font-medium"
                 />
               </div>
 
@@ -180,11 +182,13 @@ const LoanRequestForm = ({
                   <Calendar size={16} className="text-primary" />
                   Kembali (Maks 7 Hari)
                 </label>
-                <input
-                  type="date"
-                  name="dueDate"
+                <DatePicker
                   value={loanFormData.dueDate}
-                  onChange={handleInputChange}
+                  onChange={(val) =>
+                    handleInputChange({
+                      target: { name: "dueDate", value: val },
+                    } as React.ChangeEvent<HTMLInputElement>)
+                  }
                   min={loanFormData.loanDate || new Date().toISOString().split('T')[0]}
                   max={
                     loanFormData.loanDate
@@ -193,8 +197,7 @@ const LoanRequestForm = ({
                           .split('T')[0]
                       : undefined
                   }
-                  className="w-full px-4 py-3 bg-white border-2 border-border rounded-xl text-foreground font-medium focus:border-primary/20 focus:ring-4 focus:ring-primary/10 outline-none transition-all"
-                  required
+                  className="h-12 bg-background border-2 border-border rounded-xl text-foreground font-medium"
                 />
               </div>
             </div>

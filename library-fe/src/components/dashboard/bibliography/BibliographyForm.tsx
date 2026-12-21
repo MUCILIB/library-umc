@@ -21,6 +21,7 @@ import {
   Lock,
 } from "lucide-react";
 import PrintBookLabelsModal from "./PrintBookLabelsModal";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   analyzeItemCodeStructure,
   formatItemCodeYear,
@@ -1576,12 +1577,11 @@ function BibliographyForm({ bib, onClose, onSuccess }: BibliographyFormProps) {
 
             <div className="grid gap-4 md:grid-cols-2 pt-4 border-t border-border">
               <div className="flex items-center gap-2 mt-2">
-                <input
-                  type="checkbox"
+                <Checkbox
                   id="isPopular"
                   checked={formData.isPopular}
-                  onChange={(e) => setFormData({ ...formData, isPopular: e.target.checked })}
-                  className="w-4 h-4 text-primary border-border rounded focus:ring-primary cursor-pointer"
+                  onCheckedChange={(checked) => setFormData({ ...formData, isPopular: checked === true })}
+                  className="cursor-pointer"
                 />
                 <label
                   htmlFor="isPopular"

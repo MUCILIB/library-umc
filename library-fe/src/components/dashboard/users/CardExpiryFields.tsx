@@ -1,4 +1,4 @@
-import { Calendar } from "lucide-react";
+import { DatePicker } from "@/components/ui/date-picker";
 
 export type CardExpiryPreset = "6m" | "1y" | "2y" | "4y" | "custom";
 
@@ -101,22 +101,17 @@ export function CardExpiryFields({
           </button>
         </div>
 
-        <div className="relative">
-          <Calendar className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
-          <input
-            id="card-expiry-date-input"
-            type="date"
-            required
-            min={minDate}
-            value={customDate}
-            onChange={(e) => {
-              onPresetChange("custom");
-              onCustomDateChange(e.target.value);
-            }}
-            disabled={disabled}
-            className="w-full pl-10 pr-4 py-2.5 bg-background border border-border rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-foreground"
-          />
-        </div>
+        <DatePicker
+          id="card-expiry-date-input"
+          min={minDate}
+          value={customDate}
+          onChange={(val) => {
+            onPresetChange("custom");
+            onCustomDateChange(val);
+          }}
+          disabled={disabled}
+          className="h-10 bg-background border-border rounded-xl text-xs font-semibold"
+        />
         {helperText && (
           <p className="mt-1 text-[11px] text-muted-foreground">{helperText}</p>
         )}

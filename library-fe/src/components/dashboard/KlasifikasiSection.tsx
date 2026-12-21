@@ -11,6 +11,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import Modal from "@/components/ui/modal";
+import { Checkbox } from "@/components/ui/checkbox";
 import { EmptyState } from "@/components/ui/empty-state";
 import { collectionTypeApi, type CollectionType } from "@/api/client";
 import { useToast } from "@/hooks/useToast";
@@ -330,13 +331,12 @@ export default function KlasifikasiSection() {
           {/* Toggle Boleh Dipinjam Pulang */}
           <div className="rounded-xl border border-border bg-muted/20 p-3.5">
             <label className="flex items-start gap-3 cursor-pointer">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={formData.canBeBorrowed}
-                onChange={(e) =>
-                  setFormData({ ...formData, canBeBorrowed: e.target.checked })
+                onCheckedChange={(checked) =>
+                  setFormData({ ...formData, canBeBorrowed: checked === true })
                 }
-                className="mt-0.5 size-4 accent-primary rounded cursor-pointer"
+                className="mt-0.5 cursor-pointer"
               />
               <div>
                 <span className="text-xs font-bold text-foreground block">

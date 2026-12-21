@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Download, Loader2, Printer, CheckSquare, Square, AlertCircle, Barcode, QrCode } from "lucide-react";
 import Modal from "@/components/ui/modal";
+import { Checkbox } from "@/components/ui/checkbox";
 import { bibliographyApi, type Bibliography, type Item } from "@/api/client";
 import { useToast } from "@/hooks/useToast";
 import { encodeCode128SvgData } from "@/utils/code128";
@@ -556,11 +557,10 @@ export function PrintBookLabelsModal({ bib, onClose }: PrintBookLabelsModalProps
                       )}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <input
-                          type="checkbox"
+                        <Checkbox
                           checked={checked}
-                          onChange={() => toggleItem(item.id)}
-                          className="size-4 rounded border-border accent-primary cursor-pointer shrink-0"
+                          onCheckedChange={() => toggleItem(item.id)}
+                          className="cursor-pointer shrink-0"
                         />
                         <div className="min-w-0">
                           <span className="block font-mono font-semibold text-foreground truncate">

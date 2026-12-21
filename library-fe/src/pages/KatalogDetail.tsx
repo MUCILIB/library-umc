@@ -8,6 +8,7 @@ import { useKatalogDetail } from "@/hooks/useKatalogDetail";
 import { useKatalogActions } from "@/hooks/useKatalogActions";
 import type { Bibliography, LibraryUser } from "@/types";
 import { useToast } from "@/hooks/useToast";
+import { DatePicker } from "@/components/ui/date-picker";
 import {
   Share2,
   Bookmark,
@@ -382,15 +383,16 @@ const KatalogDetail = () => {
                   <label className="block text-sm font-medium text-slate-700 mb-2">
                     Tanggal Peminjaman
                   </label>
-                  <input
-                    type="date"
-                    name="loanDate"
+                  <DatePicker
                     value={loanFormData.loanDate}
-                    onChange={handleInputChange}
+                    onChange={(val) =>
+                      handleInputChange({
+                        target: { name: "loanDate", value: val },
+                      } as React.ChangeEvent<HTMLInputElement>)
+                    }
                     min={todayYmd}
                     max={todayYmd}
-                    className="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm text-slate-900 focus:ring-2 focus:ring-primary/10"
-                    required
+                    className="h-10 border-border rounded-xl text-sm"
                   />
                 </div>
 
@@ -399,12 +401,11 @@ const KatalogDetail = () => {
                   <label className="block text-sm font-medium text-slate-700 mb-2">
                     Tanggal Pengembalian (Maks 7 Hari)
                   </label>
-                  <input
-                    type="date"
-                    name="dueDate"
+                  <DatePicker
                     value={loanFormData.dueDate}
-                    readOnly
-                    className="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm bg-slate-100 text-slate-500 cursor-not-allowed"
+                    onChange={() => {}}
+                    disabled
+                    className="h-10 border-border rounded-xl text-sm bg-muted/60 text-muted-foreground"
                   />
                 </div>
               </div>

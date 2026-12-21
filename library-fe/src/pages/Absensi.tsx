@@ -26,6 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { CameraScannerModal } from "@/components/dashboard/circulation/CameraScannerModal";
+import { Checkbox } from "@/components/ui/checkbox";
 import LogoUmc from "@/assets/logo_umc.png";
 import BgLibrary from "@/assets/bg1.jpeg";
 
@@ -729,11 +730,9 @@ export default function Absensi() {
                 </div>
 
                 <label className="flex items-center gap-2 text-[11px] text-muted-foreground cursor-pointer select-none">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={autoCheckInOnSim}
-                    onChange={(e) => setAutoCheckInOnSim(e.target.checked)}
-                    className="accent-[#9D171D]"
+                    onCheckedChange={(checked) => setAutoCheckInOnSim(checked === true)}
                   />
                   <span>Otomatis catat kehadiran &amp; bunyikan beep setelah identitas terdeteksi</span>
                 </label>

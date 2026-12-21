@@ -8,10 +8,10 @@ import {
   IdCard,
   Clock,
   Sparkles,
-  Calendar,
   Loader2,
 } from "lucide-react";
 import Modal from "@/components/ui/modal";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getUserAvatar } from "@/lib/avatar";
@@ -489,20 +489,15 @@ export default function CardApprovalsSection() {
                 </button>
               </div>
 
-              <div className="relative">
-                <Calendar className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
-                <input
-                  type="date"
-                  required
-                  value={customApprovalDate}
-                  onChange={(e) => {
-                    setIsCustomApprovalDate(true);
-                    setCustomApprovalDate(e.target.value);
-                  }}
-                  disabled={approvingLoading}
-                  className="w-full pl-10 pr-4 py-2.5 bg-background border border-border rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-foreground"
-                />
-              </div>
+              <DatePicker
+                value={customApprovalDate}
+                onChange={(val) => {
+                  setIsCustomApprovalDate(true);
+                  setCustomApprovalDate(val);
+                }}
+                disabled={approvingLoading}
+                className="h-10 bg-background border-border rounded-xl text-xs font-semibold"
+              />
             </div>
 
             <div className="flex items-center justify-end gap-3 pt-3 border-t border-border mt-3">

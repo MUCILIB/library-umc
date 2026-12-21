@@ -21,6 +21,7 @@ import {
 import { API_BASE_URL } from "@/utils/api-config";
 import { facultyApi, studyProgramApi, type Faculty, type StudyProgram } from "@/api/client";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DatePicker } from "@/components/ui/date-picker";
 import { useToast } from "@/hooks/useToast";
 import { analyzeReportCsv } from "@/utils/dashboardReportImport";
 import ExportReportModal, { type ReportType } from "@/components/dashboard/reports/ExportReportModal";
@@ -589,18 +590,21 @@ export default function ReportsSection({
 
             {chartRange === "custom" && (
               <div className="flex items-center gap-2">
-                <input
-                  type="date"
+                <DatePicker
                   value={customStartDate}
-                  onChange={(e) => setCustomStartDate(e.target.value)}
-                  className="px-3 py-1.5 bg-muted border border-border rounded-xl text-xs font-semibold text-foreground"
+                  onChange={setCustomStartDate}
+                  placeholder="Mulai"
+                  clearable
+                  className="w-[155px] h-8 bg-muted border-border rounded-xl text-xs font-semibold"
                 />
                 <span className="text-xs text-muted-foreground">s/d</span>
-                <input
-                  type="date"
+                <DatePicker
                   value={customEndDate}
-                  onChange={(e) => setCustomEndDate(e.target.value)}
-                  className="px-3 py-1.5 bg-muted border border-border rounded-xl text-xs font-semibold text-foreground"
+                  onChange={setCustomEndDate}
+                  min={customStartDate || undefined}
+                  placeholder="Selesai"
+                  clearable
+                  className="w-[155px] h-8 bg-muted border-border rounded-xl text-xs font-semibold"
                 />
               </div>
             )}

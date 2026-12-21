@@ -4,6 +4,7 @@ import { authClient } from "@/utils/auth-client";
 import { setAuthToken } from "@/api/client";
 import { Mail, Lock, UserCircle2, UserPlus, Eye, EyeOff, ShieldCheck, UserCheck } from "lucide-react";
 import { useToast } from "@/hooks/useToast";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const GoogleIcon = ({ className = "w-4 h-4" }: { className?: string }) => (
   <svg className={className} viewBox="0 0 24 24">
@@ -262,11 +263,9 @@ const LoginPage = () => {
             {/* Remember Me */}
             <div className="flex items-center justify-between px-1">
               <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                  className="w-3 h-3 rounded border-gray-300 text-primary focus:ring-primary"
+                  onCheckedChange={(checked) => setRememberMe(checked === true)}
                   disabled={isLoading}
                 />
                 <span className="text-muted-foreground text-[10px]">Ingat saya</span>

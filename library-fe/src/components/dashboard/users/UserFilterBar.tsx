@@ -10,6 +10,8 @@ import {
   UserPlus,
 } from "lucide-react";
 
+import { Checkbox } from "@/components/ui/checkbox";
+
 export interface ColumnDef {
   key: string;
   label: string;
@@ -243,11 +245,9 @@ export function UserFilterBar({
         </div>
 
         <label className="inline-flex items-center gap-2 text-xs font-semibold text-muted-foreground">
-          <input
-            type="checkbox"
-            className="accent-sky-600"
+          <Checkbox
             checked={showOnlyUnsynced}
-            onChange={(e) => onShowOnlyUnsyncedChange(e.target.checked)}
+            onCheckedChange={(checked) => onShowOnlyUnsyncedChange(checked === true)}
           />
           Tampilkan yang belum sinkron saja
         </label>

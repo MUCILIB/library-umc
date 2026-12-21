@@ -13,6 +13,8 @@ import {
   Download,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -607,15 +609,16 @@ export function EbookEditorForm({
               </div>
 
               {/* Mode Akses */}
-              <div className="space-y-2.5">
-                <label className="flex items-start gap-3 p-3 rounded-xl border border-border bg-background hover:bg-muted/30 cursor-pointer transition-colors">
-                  <input
-                    type="radio"
-                    name="accessMode"
-                    checked={formIsFullAccess}
-                    onChange={() => handleFieldChange(setFormIsFullAccess, true)}
-                    className="mt-0.5 text-primary focus:ring-primary"
-                  />
+              <RadioGroup
+                value={formIsFullAccess ? "full" : "sliced"}
+                onValueChange={(val) => handleFieldChange(setFormIsFullAccess, val === "full")}
+                className="space-y-2.5 gap-0"
+              >
+                <label
+                  htmlFor="access-mode-full"
+                  className="flex items-start gap-3 p-3 rounded-xl border border-border bg-background hover:bg-muted/30 cursor-pointer transition-colors"
+                >
+                  <RadioGroupItem id="access-mode-full" value="full" className="mt-0.5" />
                   <div>
                     <span className="block text-xs font-semibold text-foreground">
                       Akses Penuh (Full Access)
@@ -626,14 +629,11 @@ export function EbookEditorForm({
                   </div>
                 </label>
 
-                <label className="flex items-start gap-3 p-3 rounded-xl border border-border bg-background hover:bg-muted/30 cursor-pointer transition-colors">
-                  <input
-                    type="radio"
-                    name="accessMode"
-                    checked={!formIsFullAccess}
-                    onChange={() => handleFieldChange(setFormIsFullAccess, false)}
-                    className="mt-0.5 text-primary focus:ring-primary"
-                  />
+                <label
+                  htmlFor="access-mode-sliced"
+                  className="flex items-start gap-3 p-3 rounded-xl border border-border bg-background hover:bg-muted/30 cursor-pointer transition-colors"
+                >
+                  <RadioGroupItem id="access-mode-sliced" value="sliced" className="mt-0.5" />
                   <div>
                     <span className="block text-xs font-semibold text-foreground">
                       Pratinjau Halaman Terbatas (Slicing)
@@ -643,7 +643,7 @@ export function EbookEditorForm({
                     </span>
                   </div>
                 </label>
-              </div>
+              </RadioGroup>
 
               {/* Input Slicing Halaman */}
               {!formIsFullAccess && (
@@ -688,11 +688,10 @@ export function EbookEditorForm({
               {/* Izin Download */}
               <div className="pt-2 border-t border-border">
                 <label className="flex items-start gap-2.5 cursor-pointer">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={formAllowDownload}
-                    onChange={(e) => handleFieldChange(setFormAllowDownload, e.target.checked)}
-                    className="mt-0.5 rounded text-primary focus:ring-primary"
+                    onCheckedChange={(checked) => handleFieldChange(setFormAllowDownload, checked === true)}
+                    className="mt-0.5"
                   />
                   <div>
                     <span className="block text-xs font-semibold text-foreground flex items-center gap-1">

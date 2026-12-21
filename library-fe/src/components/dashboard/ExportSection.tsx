@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import ExportReportModal from "@/components/dashboard/reports/ExportReportModal";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   exportApi,
   facultyApi,
@@ -479,22 +480,20 @@ export default function ExportSection() {
               </Select>
             </div>
 
-            <div className="space-y-3">
+            <RadioGroup
+              value={selectedDelimiter}
+              onValueChange={(val) => setSelectedDelimiter(val as ";" | ",")}
+              className="space-y-3 gap-0"
+            >
               <label
+                htmlFor="delimiter-semicolon"
                 className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors ${
                   selectedDelimiter === ";"
                     ? "border-primary bg-primary/5 text-foreground"
                     : "border-border bg-card text-muted-foreground hover:bg-muted/50"
                 }`}
               >
-                <input
-                  type="radio"
-                  name="delimiter"
-                  value=";"
-                  checked={selectedDelimiter === ";"}
-                  onChange={() => setSelectedDelimiter(";")}
-                  className="mt-1 accent-primary"
-                />
+                <RadioGroupItem id="delimiter-semicolon" value=";" className="mt-1" />
                 <div>
                   <div className="text-sm font-semibold text-foreground">Titik Koma ( ; )</div>
                   <div className="text-xs text-muted-foreground">
@@ -504,20 +503,14 @@ export default function ExportSection() {
               </label>
 
               <label
+                htmlFor="delimiter-comma"
                 className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors ${
                   selectedDelimiter === ","
                     ? "border-primary bg-primary/5 text-foreground"
                     : "border-border bg-card text-muted-foreground hover:bg-muted/50"
                 }`}
               >
-                <input
-                  type="radio"
-                  name="delimiter"
-                  value=","
-                  checked={selectedDelimiter === "," || false}
-                  onChange={() => setSelectedDelimiter(",")}
-                  className="mt-1 accent-primary"
-                />
+                <RadioGroupItem id="delimiter-comma" value="," className="mt-1" />
                 <div>
                   <div className="text-sm font-semibold text-foreground">Koma ( , )</div>
                   <div className="text-xs text-muted-foreground">
@@ -525,7 +518,7 @@ export default function ExportSection() {
                   </div>
                 </div>
               </label>
-            </div>
+            </RadioGroup>
 
             <div className="mt-6 flex items-center justify-end gap-2">
               <button
