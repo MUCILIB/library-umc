@@ -297,7 +297,7 @@ export default function KlasifikasiSection() {
         <div className="space-y-4 p-5 text-foreground">
           <div>
             <label className="mb-1 block text-xs font-semibold text-foreground">
-              Nama Klasifikasi *
+              Nama Klasifikasi <span className="text-destructive">*</span>
             </label>
             <input
               name="name"
@@ -310,7 +310,7 @@ export default function KlasifikasiSection() {
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-foreground">
-              Kode Prefix Barcode / Eksemplar *
+              Kode Prefix Barcode / Eksemplar <span className="text-destructive">*</span>
             </label>
             <input
               name="code"

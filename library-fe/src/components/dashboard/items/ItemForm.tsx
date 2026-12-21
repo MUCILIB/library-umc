@@ -131,7 +131,7 @@ export function ItemForm({ item, onClose, onSuccess }: ItemFormProps) {
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2 relative">
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                Bibliografi *
+                Bibliografi <span className="text-destructive">*</span>
               </label>
               <div className="relative">
                 <input
@@ -190,7 +190,7 @@ export function ItemForm({ item, onClose, onSuccess }: ItemFormProps) {
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                Kode Item *
+                Kode Item <span className="text-destructive">*</span>
               </label>
               <input
                 type="text"
@@ -257,7 +257,7 @@ export function ItemForm({ item, onClose, onSuccess }: ItemFormProps) {
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                Lokasi *
+                Lokasi <span className="text-destructive">*</span>
               </label>
               <Select
                 value={formData.locationId ? String(formData.locationId) : ""}

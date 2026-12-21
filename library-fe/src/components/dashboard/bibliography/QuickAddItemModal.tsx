@@ -394,7 +394,7 @@ export function QuickAddItemModal({ bib, onClose, onSuccess }: QuickAddItemModal
         {/* Input Jumlah Eksemplar */}
         <div className="space-y-1.5">
           <label htmlFor="quick-add-quantity" className="block text-xs font-semibold text-foreground">
-            Jumlah Eksemplar Fisik Baru *
+            Jumlah Eksemplar Fisik Baru <span className="text-destructive">*</span>
           </label>
           <div className="flex items-center gap-2">
             <input
@@ -444,7 +444,7 @@ export function QuickAddItemModal({ bib, onClose, onSuccess }: QuickAddItemModal
         {/* Lokasi Rak */}
         <div className="space-y-1.5">
           <label className="block text-xs font-semibold text-foreground">
-            Lokasi Rak Penyimpanan *
+            Lokasi Rak Penyimpanan <span className="text-destructive">*</span>
           </label>
           {loadingLocations ? (
             <div className="flex items-center gap-2 text-xs text-muted-foreground py-2">

@@ -980,7 +980,7 @@ function BibliographyForm({ bib, onClose, onSuccess }: BibliographyFormProps) {
             <div className="grid gap-6 md:grid-cols-2">
               <div>
                 <label className="mb-2 block text-xs font-bold text-foreground uppercase tracking-wider">
-                  Judul Buku *
+                  Judul Buku <span className="text-destructive">*</span>
                 </label>
                 <input
                   type="text"
@@ -1664,7 +1664,7 @@ function BibliographyForm({ bib, onClose, onSuccess }: BibliographyFormProps) {
               {/* 1. Jumlah Eksemplar */}
               <div className="space-y-1.5">
                 <label htmlFor="step3-quantity" className="block text-xs font-semibold text-foreground">
-                  Jumlah Eksemplar Fisik Baru *
+                  Jumlah Eksemplar Fisik Baru <span className="text-destructive">*</span>
                 </label>
                 <div className="flex items-center gap-2">
                   <input
@@ -1715,7 +1715,7 @@ function BibliographyForm({ bib, onClose, onSuccess }: BibliographyFormProps) {
               {/* 2. Lokasi Rak */}
               <div className="space-y-1.5">
                 <label className="block text-xs font-semibold text-foreground">
-                  Lokasi Rak Penyimpanan *
+                  Lokasi Rak Penyimpanan <span className="text-destructive">*</span>
                 </label>
                 {locations.length === 0 ? (
                   <p className="text-xs text-amber-600">Belum ada data lokasi rak terdaftar.</p>

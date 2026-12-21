@@ -275,7 +275,7 @@ export default function AdminUploadProposalModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <label className="block text-xs font-semibold text-foreground">
-                    Nama Mahasiswa / Penulis *
+                    Nama Mahasiswa / Penulis <span className="text-destructive">*</span>
                   </label>
                   <input
                     type="text"
@@ -289,7 +289,7 @@ export default function AdminUploadProposalModal({
 
                 <div className="space-y-1.5">
                   <label className="block text-xs font-semibold text-foreground">
-                    NIM / Nomor Pokok Mahasiswa *
+                    NIM / Nomor Pokok Mahasiswa <span className="text-destructive">*</span>
                   </label>
                   <input
                     type="text"
@@ -303,7 +303,7 @@ export default function AdminUploadProposalModal({
 
                 <div className="space-y-1.5">
                   <label className="block text-xs font-semibold text-foreground">
-                    Program Studi *
+                    Program Studi <span className="text-destructive">*</span>
                   </label>
                   <Select
                     value={loadingPrograms || studyPrograms.length === 0 ? "" : String(formData.studyProgramId)}
@@ -354,7 +354,7 @@ export default function AdminUploadProposalModal({
 
                 <div className="space-y-1.5">
                   <label className="block text-xs font-semibold text-foreground">
-                    Kategori Dokumen *
+                    Kategori Dokumen <span className="text-destructive">*</span>
                   </label>
                   <Select
                     value={formData.documentCategory}
@@ -391,7 +391,7 @@ export default function AdminUploadProposalModal({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-0.5">
                   <div className="space-y-1.5">
                     <label className="block text-xs font-semibold text-foreground">
-                      Upload Bab Berapa? *
+                      Upload Bab Berapa? <span className="text-destructive">*</span>
                     </label>
                     <Select
                       value={formData.chapter}
@@ -419,7 +419,7 @@ export default function AdminUploadProposalModal({
 
                   <div className="space-y-1.5">
                     <label className="block text-xs font-semibold text-foreground">
-                      Judul / Keterangan Bab *
+                      Judul / Keterangan Bab <span className="text-destructive">*</span>
                     </label>
                     <input
                       type="text"
@@ -445,7 +445,7 @@ export default function AdminUploadProposalModal({
               <div className="space-y-3.5">
                 <div className="space-y-1.5">
                   <label className="block text-xs font-semibold text-foreground">
-                    Judul Lengkap Skripsi / Karya Ilmiah *
+                    Judul Lengkap Skripsi / Karya Ilmiah <span className="text-destructive">*</span>
                   </label>
                   <textarea
                     required
@@ -460,7 +460,7 @@ export default function AdminUploadProposalModal({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <label className="block text-xs font-semibold text-foreground">
-                      Dosen Pembimbing 1 (Utama) *
+                      Dosen Pembimbing 1 (Utama) <span className="text-destructive">*</span>
                     </label>
                     <input
                       type="text"

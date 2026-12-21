@@ -51,7 +51,7 @@ describe("ExportReportModal", () => {
     });
 
     expect(screen.getByText("Export Laporan Peminjaman")).toBeInTheDocument();
-    expect(screen.getByText("Program Studi (Pilihan Spesifik) *")).toBeInTheDocument();
+    expect(screen.getByText(/Program Studi \(Pilihan Spesifik\)/)).toBeInTheDocument();
     expect(screen.getByText("Semua Program Studi (Universitas)")).toBeInTheDocument();
 
     await waitFor(() => {

@@ -668,7 +668,7 @@ export default function RepositorySection() {
 
             <div>
               <label className="block text-xs font-semibold text-foreground mb-1.5">
-                Keputusan Verifikasi *
+                Keputusan Verifikasi <span className="text-destructive">*</span>
               </label>
               <div className="grid grid-cols-2 gap-3">
                 <button

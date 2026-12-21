@@ -200,7 +200,7 @@ export default function ProdiSection() {
         <div className="space-y-4 p-4">
           <div>
             <div className="mb-1 flex items-center justify-between">
-              <label className="block text-xs font-medium text-muted-foreground">Nama Program Studi *</label>
+              <label className="block text-xs font-medium text-muted-foreground">Nama Program Studi <span className="text-destructive">*</span></label>
               <span className="text-[10px] font-mono text-muted-foreground">
                 {formData.name.length}/{MEMBER_INPUT_LIMITS.studyProgramMax}
               </span>
@@ -228,7 +228,7 @@ export default function ProdiSection() {
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">Fakultas *</label>
+            <label className="mb-1 block text-xs font-medium text-muted-foreground">Fakultas <span className="text-destructive">*</span></label>
             <Select
               value={formData.facultyId ? String(formData.facultyId) : ""}
               onValueChange={(val) => setFormData({ ...formData, facultyId: Number(val) })}

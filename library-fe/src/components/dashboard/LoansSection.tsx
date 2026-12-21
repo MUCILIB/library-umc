@@ -1420,7 +1420,7 @@ export default function LoansSection({ searchTerm, onSearchChange }: LoansSectio
 
             <div>
               <label className="mb-1 block text-xs font-semibold text-foreground">
-                Alasan Penolakan *
+                Alasan Penolakan <span className="text-destructive">*</span>
               </label>
               <textarea
                 autoFocus

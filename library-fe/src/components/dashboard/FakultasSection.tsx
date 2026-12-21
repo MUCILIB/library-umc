@@ -180,7 +180,7 @@ export default function FakultasSection() {
         <div className="space-y-4 p-4">
           <div>
             <div className="mb-1 flex items-center justify-between">
-              <label className="block text-xs font-semibold text-foreground">Nama Fakultas *</label>
+              <label className="block text-xs font-semibold text-foreground">Nama Fakultas <span className="text-destructive">*</span></label>
               <span className="text-[10px] font-mono text-muted-foreground">
                 {formData.name.length}/{MEMBER_INPUT_LIMITS.facultyMax}
               </span>

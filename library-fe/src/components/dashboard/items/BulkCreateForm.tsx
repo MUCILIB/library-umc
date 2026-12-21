@@ -136,7 +136,7 @@ export function BulkCreateForm({ onClose, onSuccess }: BulkCreateFormProps) {
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2 relative">
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                Bibliografi *
+                Bibliografi <span className="text-destructive">*</span>
               </label>
               <div className="relative">
                 <input
@@ -227,7 +227,7 @@ export function BulkCreateForm({ onClose, onSuccess }: BulkCreateFormProps) {
                 htmlFor="bulk-item-quantity"
                 className="mb-1 block text-xs font-medium text-muted-foreground"
               >
-                Jumlah Item *
+                Jumlah Item <span className="text-destructive">*</span>
               </label>
               <input
                 id="bulk-item-quantity"

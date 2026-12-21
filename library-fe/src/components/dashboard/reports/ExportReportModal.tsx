@@ -347,7 +347,7 @@ export default function ExportReportModal({
                 htmlFor="export-study-program"
                 className="mb-1 block text-xs font-semibold text-foreground"
               >
-                Program Studi (Pilihan Spesifik) *
+                Program Studi (Pilihan Spesifik) <span className="text-destructive">*</span>
               </label>
               <Select value={selectedStudyProgramId} onValueChange={handleStudyProgramChange}>
                 <SelectTrigger

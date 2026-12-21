@@ -313,23 +313,23 @@ export default function UserDetailPage({ embedded = false }: { embedded?: boolea
                   {getFallbackInitials(detail.name)}
                 </AvatarFallback>
               </Avatar>
-              <div className="space-y-1">
+              <div className="space-y-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-xl sm:text-2xl font-bold text-foreground">
+                  <h1 className="text-xl sm:text-2xl font-bold text-foreground break-words">
                     {detail.name}
                   </h1>
                   <span
                     className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold border ${roleBadgeClass(detail.role)}`}
                   >
                     {detail.role === "super_admin" && (
-                      <ShieldCheck className="size-3.5 mr-1" />
+                      <ShieldCheck className="size-3.5 me-1" />
                     )}
                     {memberTypeLabel(detail.memberType || detail.role)}
                   </span>
                 </div>
-                <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm text-muted-foreground">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Mail className="size-3.5" />
+                <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm text-muted-foreground min-w-0">
+                  <span className="inline-flex items-center gap-1.5 min-w-0 break-all">
+                    <Mail className="size-3.5 shrink-0" />
                     {detail.email}
                   </span>
                   {detail.emailVerified && (
@@ -344,7 +344,7 @@ export default function UserDetailPage({ embedded = false }: { embedded?: boolea
             <div className="flex flex-col sm:items-end gap-1.5">
               {detail.banned ? (
                 <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border bg-orange-50 dark:bg-orange-950/60 text-orange-700 dark:text-orange-400 border-orange-200 dark:border-orange-800">
-                  <UserX className="size-3.5 mr-1.5" /> Akun Diblokir
+                  <UserX className="size-3.5 me-1.5" /> Akun Diblokir
                 </span>
               ) : (
                 <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800">
@@ -382,7 +382,7 @@ export default function UserDetailPage({ embedded = false }: { embedded?: boolea
                         htmlFor="detail-name"
                         className="block text-xs font-semibold text-muted-foreground"
                       >
-                        Nama Lengkap *
+                        Nama Lengkap <span className="text-destructive">*</span>
                       </label>
                       <span className="text-[10px] font-mono text-muted-foreground">
                         {form.name.length}/{MEMBER_INPUT_LIMITS.nameMax}
@@ -679,22 +679,22 @@ export default function UserDetailPage({ embedded = false }: { embedded?: boolea
                   {cardStatusLabel(detail.cardStatus)}
                 </span>
               </div>
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-xs text-muted-foreground">No. Kartu</span>
-                <span className="font-mono font-semibold text-foreground">
+              <div className="flex items-center justify-between gap-3 text-sm">
+                <span className="text-xs text-muted-foreground shrink-0">No. Kartu</span>
+                <span className="font-mono font-semibold text-foreground min-w-0 text-end break-all">
                   {detail.cardNumber || "-"}
                 </span>
               </div>
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-xs text-muted-foreground flex items-center gap-1">
+              <div className="flex items-center justify-between gap-3 text-sm">
+                <span className="text-xs text-muted-foreground flex items-center gap-1 shrink-0">
                   <Calendar className="size-3" /> Masa Berlaku
                 </span>
-                <span className="font-medium text-foreground">
+                <span className="font-medium text-foreground min-w-0 text-end">
                   {formatDateId(detail.cardExpiresAt)}
                 </span>
               </div>
               {detail.cardRejectedReason && (
-                <p className="text-xs text-rose-600 dark:text-rose-400 pt-1">
+                <p className="text-xs text-destructive pt-1">
                   Alasan ditolak: {detail.cardRejectedReason}
                 </p>
               )}
@@ -737,7 +737,10 @@ export default function UserDetailPage({ embedded = false }: { embedded?: boolea
                         key={loan.id}
                         className="rounded-lg bg-muted/40 p-2.5 text-xs space-y-0.5"
                       >
-                        <div className="font-semibold text-foreground truncate">
+                        <div
+                          className="font-semibold text-foreground truncate"
+                          title={loan.bookTitle || loan.itemCode || "Buku"}
+                        >
                           {loan.bookTitle || loan.itemCode || "Buku"}
                         </div>
                         <div className="flex items-center justify-between text-[11px] text-muted-foreground">

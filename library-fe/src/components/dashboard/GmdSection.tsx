@@ -231,7 +231,7 @@ export default function GmdSection() {
               htmlFor="gmd-name-input"
               className="mb-1 block text-xs font-semibold text-foreground"
             >
-              Nama Tipe GMD *
+              Nama Tipe GMD <span className="text-destructive">*</span>
             </label>
             <input
               id="gmd-name-input"
