@@ -38,16 +38,6 @@ vi.mock("../../modules/shared/utils/stock-sync", () => ({
   syncCollectionAvailableStock: mockSyncCollectionAvailableStock,
 }));
 
-const { mockFulfillNextReservation } = vi.hoisted(() => ({
-  mockFulfillNextReservation: vi.fn(),
-}));
-
-vi.mock("../../modules/reservation/service/reservation.service", () => ({
-  default: {
-    fulfillNextReservation: mockFulfillNextReservation,
-  },
-}));
-
 import { db } from "../../db";
 import { checkAndCancelExpiredBookings } from "../bookingCancelScheduler";
 
@@ -108,7 +98,6 @@ describe("bookingCancelScheduler Unit Tests", () => {
       expect.anything(),
       "bib-1"
     );
-    expect(mockFulfillNextReservation).toHaveBeenCalledWith("bib-1");
     expect(mockSendBookingCanceledNotification).toHaveBeenCalledWith(
       "member@umc.ac.id",
       "Budi Santoso",

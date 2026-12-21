@@ -96,31 +96,6 @@ export function buildFineEmail(opts: {
 }
 
 // ──────────────────────────────────────────────────────────────
-// Reservation Ready Email (Minimalist Editorial)
-// ──────────────────────────────────────────────────────────────
-export function buildReservationEmail(opts: {
-  name: string;
-  bookTitle: string;
-  deadline?: string;
-}): string {
-  const { name, bookTitle, deadline } = opts;
-  const rows: InfoRow[] = [{ label: "Judul Buku", value: bookTitle }];
-  if (deadline) {
-    rows.push({ label: "Batas Waktu Pengambilan", value: deadline });
-  }
-
-  return buildEditorialShell({
-    category: "Layanan Reservasi",
-    headline: "Buku Siap Diambil",
-    recipient: name,
-    lead: "Buku yang Anda reservasi telah tersedia dan siap diambil di meja sirkulasi:",
-    rows,
-    notice: "Eksemplar disimpan hingga batas waktu yang tertera. Setelah batas waktu berakhir, reservasi dibatalkan otomatis dan dialihkan ke pemustaka berikutnya.",
-    footerInfo: "Tunjukkan kartu tanda mahasiswa atau identitas anggota saat pengambilan.",
-  });
-}
-
-// ──────────────────────────────────────────────────────────────
 // Booking Canceled Email (Minimalist Editorial)
 // ──────────────────────────────────────────────────────────────
 export function buildBookingCanceledEmail(opts: {
@@ -131,7 +106,7 @@ export function buildBookingCanceledEmail(opts: {
   const { name, bookTitle, reason } = opts;
   const rows: InfoRow[] = [
     { label: "Judul Buku", value: bookTitle },
-    { label: "Status Reservasi", value: "Dibatalkan" },
+    { label: "Status Pemesanan", value: "Dibatalkan" },
   ];
   if (reason) {
     rows.push({ label: "Keterangan", value: reason });
@@ -139,9 +114,9 @@ export function buildBookingCanceledEmail(opts: {
 
   return buildEditorialShell({
     category: "Pembaruan Status",
-    headline: "Reservasi Dibatalkan",
+    headline: "Pemesanan Dibatalkan",
     recipient: name,
-    lead: "Reservasi buku berikut telah dibatalkan oleh sistem perpustakaan:",
+    lead: "Pemesanan buku berikut telah dibatalkan oleh sistem perpustakaan:",
     rows,
     notice: "Eksemplar telah dikembalikan ke status tersedia di katalog. Anda dapat melakukan pemesanan ulang melalui portal katalog bila masih membutuhkan.",
     footerInfo: "Layanan sirkulasi mandiri Perpustakaan UMC.",

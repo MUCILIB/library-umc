@@ -11,7 +11,6 @@ import {
   sendValidationError
 } from "../../../utils/api-utils";
 import { MemberService } from "../../member/service/member.service";
-import reservationService from "../../reservation/service/reservation.service";
 import auditService from "../../audit/service/audit.service";
 import { db } from "../../../db";
 import { members } from "../../../db/schema";
@@ -506,10 +505,6 @@ export class LoanController {
 
       const { status, memberId } = validation.data;
 
-      if (!status || status === "pending") {
-        await reservationService.syncPendingReservationsWithAvailableStock();
-      }
-
       const result = await loanService.getAllLoans({
         status: status as any,
         memberId,
@@ -638,7 +633,6 @@ export class LoanController {
         err.message &&
         (err.message.includes("sudah pernah diperpanjang") ||
           err.message.includes("melewati batas waktu") ||
-          err.message.includes("dipesan (reserved)") ||
           err.message.includes("sedang diproses") ||
           err.message.includes("Akses ditolak"))
       ) {

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { UserService } from "../service/user.service";
 import { db } from "../../../db";
-import { session as sessionTable, loans as loansTable, reservations as reservationsTable, Users as usersTable } from "../../../db/schema";
+import { session as sessionTable, loans as loansTable, Users as usersTable } from "../../../db/schema";
 
 vi.mock("../../../db", () => {
   const mockOrderBy = vi.fn().mockResolvedValue([
@@ -483,7 +483,7 @@ describe("UserService", () => {
   });
 
   describe("updateUserBanStatus", () => {
-    it("should revoke active sessions and cancel pending loans & waiting reservations when banning a user", async () => {
+    it("should revoke active sessions and cancel pending loans when banning a user", async () => {
       vi.mocked(db.query.Users.findFirst).mockResolvedValueOnce({
         id: "user-bad",
         role: "student",
@@ -562,11 +562,6 @@ describe("UserService", () => {
             u.table === loansTable &&
             u.payload.status === "rejected" &&
             u.payload.verificationToken === null
-        )
-      ).toBe(true);
-      expect(
-        updatedTargets.some(
-          (u) => u.table === reservationsTable && u.payload.status === "canceled"
         )
       ).toBe(true);
     });

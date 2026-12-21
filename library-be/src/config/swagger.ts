@@ -183,22 +183,6 @@ const swaggerDefinition = {
           item: { $ref: "#/components/schemas/Item" },
         },
       },
-      Reservation: {
-        type: "object",
-        properties: {
-          id: { type: "string", format: "uuid" },
-          memberId: { type: "string", format: "uuid" },
-          bibliographyId: { type: "string", format: "uuid" },
-          status: {
-            type: "string",
-            enum: ["waiting", "fulfilled", "canceled"],
-          },
-          createdAt: { type: "string", format: "date-time" },
-          updatedAt: { type: "string", format: "date-time" },
-          member: { $ref: "#/components/schemas/Member" },
-          bibliography: { $ref: "#/components/schemas/Bibliography" },
-        },
-      },
       Fine: {
         type: "object",
         properties: {
@@ -275,7 +259,6 @@ const swaggerDefinition = {
     { name: "Bibliographies", description: "Book & Bibliography management" },
     { name: "Items", description: "Physical copy management" },
     { name: "Loans", description: "Loan management" },
-    { name: "Reservations", description: "Reservation management" },
     { name: "Fines", description: "Fine management" },
     { name: "Locations", description: "Location/room/rack management" },
     { name: "Recommendations", description: "Book recommendation from lecturers" },
@@ -1689,7 +1672,7 @@ const swaggerDefinition = {
     "/loans/{loanId}/extend": {
       post: {
         summary: "Extend Loan",
-        description: "Member extends their current loan by 7 days. Limit 1x, only if not overdue and no reservations.",
+        description: "Member extends their current loan by 7 days. Limit 1x, only if not overdue.",
         tags: ["Loans"],
         security: [{ bearerAuth: [] }],
         parameters: [
@@ -1697,7 +1680,7 @@ const swaggerDefinition = {
         ],
         responses: {
           200: { description: "Loan extended" },
-          400: { description: "Cannot extend (overdue, reserved, or already extended)" },
+          400: { description: "Cannot extend (overdue or already extended)" },
         },
       },
     },
@@ -1717,78 +1700,6 @@ const swaggerDefinition = {
         security: [{ bearerAuth: [] }],
         parameters: [{ name: "loanId", in: "path", required: true, schema: { type: "string" } }],
         responses: { 200: { description: "Extension rejected" } },
-      },
-    },
-    "/reservations": {
-      get: {
-        summary: "Get All Reservations",
-        description: "Admin/Staff views all reservations.",
-        tags: ["Reservations"],
-        security: [{ bearerAuth: [] }],
-        parameters: [
-          { in: "query", name: "status", schema: { type: "string", enum: ["waiting", "fulfilled", "canceled"] } },
-          { in: "query", name: "memberId", schema: { type: "string" } },
-          { in: "query", name: "bibliographyId", schema: { type: "string" } },
-          { in: "query", name: "limit", schema: { type: "integer" } },
-          { in: "query", name: "offset", schema: { type: "integer" } },
-        ],
-        responses: {
-          200: { description: "List of all reservations" },
-          403: { description: "Forbidden" },
-        },
-      },
-      post: {
-        summary: "Create Reservation",
-        description: "Member reserves a book when all copies are loaned. Max 3 active reservations.",
-        tags: ["Reservations"],
-        security: [{ bearerAuth: [] }],
-        requestBody: {
-          required: true,
-          content: {
-            "application/json": {
-              schema: {
-                type: "object",
-                required: ["bibliographyId"],
-                properties: {
-                  bibliographyId: { type: "string", format: "uuid", description: "ID of the bibliography to reserve" },
-                },
-              },
-            },
-          },
-        },
-        responses: {
-          201: { description: "Reservation created" },
-          400: { description: "Still has available copies / already reserved / limit reached" },
-          404: { description: "Bibliography not found" },
-        },
-      },
-    },
-    "/reservations/my": {
-      get: {
-        summary: "Get My Reservations",
-        description: "Member views their own reservations.",
-        tags: ["Reservations"],
-        security: [{ bearerAuth: [] }],
-        responses: {
-          200: { description: "My reservations" },
-          401: { description: "Unauthorized" },
-        },
-      },
-    },
-    "/reservations/{id}/cancel": {
-      patch: {
-        summary: "Cancel Reservation",
-        description: "Member cancels their reservation (only if status is 'waiting').",
-        tags: ["Reservations"],
-        security: [{ bearerAuth: [] }],
-        parameters: [
-          { name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } },
-        ],
-        responses: {
-          200: { description: "Reservation canceled" },
-          400: { description: "Cannot cancel (already fulfilled/canceled)" },
-          404: { description: "Reservation not found" },
-        },
       },
     },
     "/fines": {

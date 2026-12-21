@@ -2,7 +2,6 @@ import { sendEmail } from "../../../config/mailer";
 import {
   buildLoanEmail,
   buildFineEmail,
-  buildReservationEmail,
   buildBookingCanceledEmail,
   buildResetPasswordEmail,
   buildEmailTemplate,
@@ -63,25 +62,6 @@ export class NotificationService {
     } catch (error) {
       console.error(
         "[NotificationService] Failed to send fine notification:",
-        error
-      );
-      throw error;
-    }
-  }
-
-  async sendReservationFulfilledNotification(
-    email: string,
-    name: string,
-    bookTitle: string,
-    deadline?: string
-  ) {
-    try {
-      const subject = "Reservasi Buku Tersedia — Perpustakaan UMC";
-      const html = buildReservationEmail({ name, bookTitle, deadline });
-      await this.sendEmail(email, subject, html);
-    } catch (error) {
-      console.error(
-        "[NotificationService] Failed to send reservation notification:",
         error
       );
       throw error;

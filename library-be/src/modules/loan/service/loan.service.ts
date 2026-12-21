@@ -5,7 +5,6 @@ import {
   loans,
   members,
   fines,
-  reservations,
   bibliographies,
   Users,
   returnRequests,
@@ -14,7 +13,6 @@ import {
 import crypto from "crypto";
 import qrcode from "qrcode";
 import { NotificationService } from "../../notification/service/notification.service";
-import reservationService from "../../reservation/service/reservation.service";
 import { ROLES } from "../../../utils/auth-types";
 import { syncCollectionAvailableStock } from "../../shared/utils/stock-sync";
 import PDFDocument from "pdfkit";
@@ -187,18 +185,6 @@ export class LoanService {
         targetBibId = directItem.bibliographyId || bibliographyId;
       }
 
-      // Validasi antrian reservasi untuk koleksi ini (FIFO)
-      const [waitingResCount] = await tx
-        .select({ count: sql<number>`count(*)` })
-        .from(reservations)
-        .where(
-          and(
-            eq(reservations.bibliographyId, targetBibId),
-            eq(reservations.status, "waiting"),
-            isNull(reservations.deletedAt)
-          )
-        );
-
       // Kunci baris item tersedia untuk bibliografi ini dan kecualikan yang sudah memiliki pinjaman pending/aktif
       const candidateItems = directItem
         ? [directItem]
@@ -245,23 +231,12 @@ export class LoanService {
             isNull(items.deletedAt)
           ),
         });
-        if (maintenanceItem && Number(waitingResCount.count) === 0) {
+        if (maintenanceItem) {
           throw new Error(
             "Buku ini sedang dalam perbaikan (maintenance) dan tidak dapat dipinjam."
           );
         }
-        if (Number(waitingResCount.count) > 0) {
-          throw new Error(
-            "Buku ini sedang dipesan (reserved) oleh orang lain di antrian. Silakan masuk antrian reservasi."
-          );
-        }
         throw new Error("Buku ini sedang tidak tersedia untuk dipinjam");
-      }
-
-      if (freeItems.length <= Number(waitingResCount.count)) {
-        throw new Error(
-          "Buku ini sedang dipesan (reserved) oleh orang lain di antrian. Silakan masuk antrian reservasi."
-        );
       }
 
       const item = freeItems[0];
@@ -873,11 +848,6 @@ export class LoanService {
         await syncCollectionAvailableStock(tx, loanData.item.bibliographyId);
       }
 
-      // Auto-fulfill reservasi berikutnya jika ada
-      if (loanData.item?.bibliographyId) {
-        void reservationService.fulfillNextReservation(loanData.item.bibliographyId);
-      }
-
       // Kirim notifikasi email pembatalan jika user memiliki email
       const userEmail = loanData.member?.user?.email;
       const userName = loanData.member?.user?.name || "Anggota Perpustakaan";
@@ -1049,10 +1019,6 @@ export class LoanService {
         response: { success: true, message: "Buku telah berhasil dikembalikan tepat waktu.", fine: null }
       };
     });
-
-    if (txResult?.fulfilledBibliographyId) {
-      await reservationService.fulfillNextReservation(txResult.fulfilledBibliographyId);
-    }
 
     return txResult.response;
   }
@@ -1226,10 +1192,6 @@ export class LoanService {
         response: { success: true, message: "Buku telah berhasil dikembalikan tepat waktu." }
       };
     });
-
-    if (txResult?.fulfilledBibliographyId) {
-      await reservationService.fulfillNextReservation(txResult.fulfilledBibliographyId);
-    }
 
     return txResult.response;
   }
@@ -1450,25 +1412,7 @@ export class LoanService {
       );
     }
 
-    // 7. Validasi Reservasi: Tidak boleh extend jika ada orang lain yang sudah antri (waiting) untuk koleksi ini.
-    const [waitingResCount] = await db
-      .select({ count: sql<number>`count(*)` })
-      .from(reservations)
-      .where(
-        and(
-          eq(reservations.bibliographyId, loan.item.bibliographyId),
-          eq(reservations.status, "waiting"),
-          isNull(reservations.deletedAt)
-        )
-      );
-
-    if (Number(waitingResCount.count) > 0) {
-      throw new Error(
-        "Buku ini tidak dapat diperpanjang karena sudah dipesan (reserved) oleh orang lain di antrian."
-      );
-    }
-
-    // 8. Eksekusi pengajuan perpanjangan
+    // 7. Eksekusi pengajuan perpanjangan
     await db
       .update(loans)
       .set({
@@ -1517,22 +1461,6 @@ export class LoanService {
 
       if (loan.extendCount >= 1) {
         throw new Error("Buku ini sudah mencapai batas maksimal perpanjangan.");
-      }
-
-      // Validasi Reservasi ulang
-      const [waitingResCount] = await tx
-        .select({ count: sql<number>`count(*)` })
-        .from(reservations)
-        .where(
-          and(
-            eq(reservations.bibliographyId, loan.item.bibliographyId),
-            eq(reservations.status, "waiting"),
-            isNull(reservations.deletedAt)
-          )
-        );
-
-      if (Number(waitingResCount.count) > 0) {
-        throw new Error("Buku ini tidak dapat diperpanjang karena sudah dipesan oleh orang lain.");
       }
 
       const dueDate = new Date(loan.dueDate);

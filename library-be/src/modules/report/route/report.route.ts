@@ -25,7 +25,7 @@ const router = Router();
  *       - bearerAuth: []
  *     responses:
  *       200:
- *         description: Dashboard stats including totalCollections, totalItems, activeLoans, overdueLoans, totalMembers, unpaidFinesTotal, waitingReservations
+ *         description: Dashboard stats including totalCollections, totalItems, activeLoans, overdueLoans, totalMembers, unpaidFinesTotal
  */
 router.get(
   "/reports/dashboard",

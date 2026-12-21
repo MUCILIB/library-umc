@@ -8,7 +8,6 @@ import {
   loans,
   logs,
   members,
-  reservations,
   roles,
   session,
   Users,
@@ -18,7 +17,6 @@ import { and, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import crypto from "crypto";
 import { hashPassword } from "better-auth/crypto";
 import { syncCollectionAvailableStock } from "../../shared/utils/stock-sync";
-import reservationService from "../../reservation/service/reservation.service";
 import { MEMBER_INPUT_LIMITS } from "../../member/validation/member.validation";
 
 const ALLOWED_ROLES = [
@@ -580,33 +578,11 @@ export const UserService = {
                 await syncCollectionAvailableStock(tx, bibId);
               }
             }
-
-            // Batalkan seluruh antrean reservasi aktif milik user yang diblokir
-            await tx
-              .update(reservations)
-              .set({ status: "canceled", updatedAt: now })
-              .where(
-                and(
-                  eq(reservations.memberId, member.id),
-                  eq(reservations.status, "waiting"),
-                  isNull(reservations.deletedAt)
-                )
-              );
           }
         }
 
         return updatedUser ?? null;
       });
-
-      if (banned && freedBibliographyIds.size > 0) {
-        for (const bibId of freedBibliographyIds) {
-          try {
-            await reservationService.fulfillNextReservation(bibId);
-          } catch {
-            // Non-blocking: kegagalan notifikasi reservasi tidak menggagalkan proses ban
-          }
-        }
-      }
 
       return {
         success: true,
@@ -705,11 +681,8 @@ export const UserService = {
 
       // Execute Hard Delete inside a Database Transaction
       await db.transaction(async (tx) => {
-        // 1. If user has members profile, clean up associated reservation and guest logs
+        // 1. If user has members profile, clean up associated guest logs
         if (memberRecord) {
-          await tx
-            .delete(reservations)
-            .where(eq(reservations.memberId, memberRecord.id));
           await tx
             .delete(guestLogs)
             .where(eq(guestLogs.memberId, memberRecord.id));

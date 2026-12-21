@@ -55,12 +55,6 @@ vi.mock("../../shared/utils/stock-sync", () => ({
   syncCollectionAvailableStock: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock("../../reservation/service/reservation.service", () => ({
-  default: {
-    fulfillNextReservation: vi.fn().mockResolvedValue(undefined),
-  },
-}));
-
 function createMockTx(availableCount = 0) {
   return {
     execute: vi.fn().mockResolvedValue(undefined),
@@ -784,10 +778,10 @@ describe("ItemService Unit Tests", () => {
       expect(syncCollectionAvailableStock).toHaveBeenCalledWith(mockTx, "bib-1");
     });
 
-    it("should trigger fulfillNextReservation when item status becomes available", async () => {
-      const reservationService = (
-        await import("../../reservation/service/reservation.service")
-      ).default;
+    it("should update item status to available and sync stock", async () => {
+      const { syncCollectionAvailableStock } = await import(
+        "../../shared/utils/stock-sync"
+      );
       (db.query.items.findFirst as any).mockResolvedValue({
         id: "item-1",
         bibliographyId: "coll-1",
@@ -799,9 +793,7 @@ describe("ItemService Unit Tests", () => {
 
       const result = await itemService.updateItemStatus("item-1", "available");
       expect(result.success).toBe(true);
-      expect(reservationService.fulfillNextReservation).toHaveBeenCalledWith(
-        "coll-1"
-      );
+      expect(syncCollectionAvailableStock).toHaveBeenCalledWith(mockTx, "coll-1");
     });
   });
 });

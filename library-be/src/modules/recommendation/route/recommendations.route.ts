@@ -97,7 +97,7 @@ router.get(
  *         schema:
  *           type: string
  *           enum: [pending, approved, rejected]
- *         description: Filter reservations by status
+ *         description: Filter recommendations by status
  *     responses:
  *       200:
  *         description: All recommendations retrieved successfully

@@ -2,8 +2,7 @@ import { db } from "../../../db";
 import {
   bibliographies, bibliographyAuthors, bibliographySubjects,
   bibliographyFaculties, bibliographyStudyPrograms,
-  authors, subjects, publishers, publicationPlaces, items, studyPrograms,
-  reservations
+  authors, subjects, publishers, publicationPlaces, items, studyPrograms
 } from "../../../db/schema";
 import { eq, ne, and, isNull, ilike, or, sql, desc, asc, inArray, notExists } from "drizzle-orm";
 import type { CreateBibliographyData, UpdateBibliographyData, BibliographyQuery } from "../validation/bibliography.validation";
@@ -791,11 +790,6 @@ if (updateData.isbn && isValidCode(updateData.isbn)) {
               .where(eq(items.bibliographyId, dupe.id));
             mergedCount += dupe.items.length;
           }
-
-          await tx
-            .update(reservations)
-            .set({ bibliographyId: canonical.id, updatedAt: new Date() })
-            .where(eq(reservations.bibliographyId, dupe.id));
 
           await tx
             .update(bibliographies)

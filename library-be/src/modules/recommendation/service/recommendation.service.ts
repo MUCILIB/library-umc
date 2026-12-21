@@ -28,7 +28,7 @@ class RecommendationService {
 
       if (existingByISBN) {
         throw new BadRequestError(
-          "Buku dengan ISBN ini sudah tersedia di koleksi perpustakaan. Silakan lakukan reservasi atau peminjaman langsung."
+          "Buku dengan ISBN ini sudah tersedia di koleksi perpustakaan. Silakan lakukan peminjaman langsung."
         );
       }
     }
@@ -44,7 +44,7 @@ class RecommendationService {
 
     if (existingCollection) {
       throw new BadRequestError(
-        "Buku ini sudah tersedia di koleksi perpustakaan. Silakan lakukan reservasi atau peminjaman langsung."
+        "Buku ini sudah tersedia di koleksi perpustakaan. Silakan lakukan peminjaman langsung."
       );
     }
 

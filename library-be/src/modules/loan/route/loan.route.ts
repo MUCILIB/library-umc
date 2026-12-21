@@ -372,7 +372,7 @@ router.get(
  * /loans/{loanId}/extend:
  *   post:
  *     summary: Extend a book loan
- *     description: Member extends their current loan by 7 days. Limit 1x, only if not overdue and no reservations.
+ *     description: Member extends their current loan by 7 days. Limit 1x, only if not overdue.
  *     tags: [Loans]
  *     security:
  *       - bearerAuth: []
@@ -387,7 +387,7 @@ router.get(
  *       200:
  *         description: Loan extended
  *       400:
- *         description: Cannot extend (overdue, reserved, or already extended)
+ *         description: Cannot extend (overdue or already extended)
  *       401:
  *         description: Unauthorized
  */

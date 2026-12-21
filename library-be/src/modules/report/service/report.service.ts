@@ -7,7 +7,6 @@ import {
   fines,
   transactions,
   guestLogs,
-  reservations,
   Users,
   webTraffic,
   studyPrograms,
@@ -217,16 +216,6 @@ export class ReportService {
         .from(fines)
         .where(eq(fines.status, "unpaid"));
 
-      const [waitingReservations] = await db
-        .select({ count: sql<number>`count(*)` })
-        .from(reservations)
-        .where(
-          and(
-            eq(reservations.status, "waiting"),
-            isNull(reservations.deletedAt)
-          )
-        );
-
       return {
         success: true,
         data: {
@@ -235,8 +224,7 @@ export class ReportService {
           activeLoans: Number(activeLoans.count),
           overdueLoans: Number(overdueLoans.count),
           totalMembers: Number(totalMembers.count),
-          unpaidFinesTotal: Number(unpaidFines.total),
-          waitingReservations: Number(waitingReservations.count)
+          unpaidFinesTotal: Number(unpaidFines.total)
         }
       };
     } catch (error) {

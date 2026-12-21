@@ -6,7 +6,6 @@ import { guestRoutes } from "../modules/guest/route/guest.route";
 import { loanRoutes } from "../modules/loan/route/loan.route";
 import { itemRoutes } from "../modules/item/route/item.route";
 import { notificationRoutes } from "../modules/notification/route/notification.route";
-import { reservationRoutes } from "../modules/reservation/route/reservation.route";
 import finesRoutes from "../modules/fines/route/fines.route";
 import { recommendationRoutes } from "../modules/recommendation/route/recommendations.route";
 import bookmarkRoutes from "../modules/bookmark/route/bookmark.route";
@@ -76,9 +75,6 @@ router.use(loanRoutes);
 
 // Notification
 router.use(notificationRoutes);
-
-// Reservations
-router.use(reservationRoutes);
 
 // Fines
 router.use(finesRoutes);

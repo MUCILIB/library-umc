@@ -3,7 +3,6 @@ import { loans, items } from "../db/schema";
 import { eq, and, isNull, or, lte } from "drizzle-orm";
 import { NotificationService } from "../modules/notification/service/notification.service";
 import { syncCollectionAvailableStock } from "../modules/shared/utils/stock-sync";
-import reservationService from "../modules/reservation/service/reservation.service";
 
 const notificationService = new NotificationService();
 
@@ -53,11 +52,6 @@ export async function checkAndCancelExpiredBookings(): Promise<number> {
         });
 
         canceledCount++;
-
-        // Auto fulfill next reservation if waiting queue exists
-        if (loan.item?.bibliographyId) {
-          void reservationService.fulfillNextReservation(loan.item.bibliographyId);
-        }
 
         // Email member notification
         const userEmail = loan.member?.user?.email;

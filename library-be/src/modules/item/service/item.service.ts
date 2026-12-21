@@ -3,7 +3,6 @@ import { items, bibliographies, locations, logs, loans } from "../../../db/schem
 import { eq, and, ne, like, ilike, or, isNull, isNotNull, sql, asc, desc } from "drizzle-orm";
 import type { CreateItemData, BulkCreateItemData, UpdateItemData } from "../validation/item.validation";
 import { syncCollectionAvailableStock } from "../../shared/utils/stock-sync";
-import reservationService from "../../reservation/service/reservation.service";
 import crypto from "crypto";
 
 export class ItemService {
@@ -500,10 +499,6 @@ export class ItemService {
       throw err;
     }
 
-    if (result?.status === "available") {
-      await reservationService.fulfillNextReservation(data.bibliographyId);
-    }
-
     return { success: true, message: "Item created", data: result };
   }
 
@@ -577,10 +572,6 @@ export class ItemService {
       }
       await syncCollectionAvailableStock(tx, bibliographyId);
     });
-
-    if (createdItems.some((item) => item?.status === "available")) {
-      await reservationService.fulfillNextReservation(bibliographyId);
-    }
 
     return { success: true, message: `Created ${createdItems.length} items`, data: { created: createdItems.length, items: createdItems, errors } };
   }
@@ -768,10 +759,6 @@ export class ItemService {
       return updated;
     });
 
-    if (result?.status === "available") {
-      await reservationService.fulfillNextReservation(existingItem.bibliographyId);
-    }
-
     return { success: true, message: "Item updated", data: result };
   }
 
@@ -786,10 +773,6 @@ export class ItemService {
       await syncCollectionAvailableStock(tx, existingItem.bibliographyId);
       return updated;
     });
-
-    if (status === "available") {
-      await reservationService.fulfillNextReservation(existingItem.bibliographyId);
-    }
 
     return { success: true, message: "Status updated", data: result };
   }

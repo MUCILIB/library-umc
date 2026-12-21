@@ -5,9 +5,7 @@ import {
   bibliographies,
   items as itemsTable,
   loans as loansTable,
-  reservations as reservationsTable,
 } from "../../../db/schema";
-import reservationService from "../../reservation/service/reservation.service";
 import {
   addJakartaCalendarDays,
   getJakartaTodayStr,
@@ -34,7 +32,6 @@ vi.mock("../../../db/schema", () => ({
   members: Symbol("members"),
   fines: Symbol("fines"),
   bibliographies: Symbol("bibliographies"),
-  reservations: Symbol("reservations"),
   returnRequests: Symbol("returnRequests"),
   Users: Symbol("Users"),
 }));
@@ -43,12 +40,6 @@ vi.mock("../../notification/service/notification.service", () => ({
   NotificationService: class {
     sendLoansNotification = vi.fn().mockResolvedValue(undefined);
     sendBookingCanceledNotification = vi.fn().mockResolvedValue(undefined);
-  },
-}));
-
-vi.mock("../../reservation/service/reservation.service", () => ({
-  default: {
-    fulfillNextReservation: vi.fn().mockResolvedValue(undefined),
   },
 }));
 
@@ -182,11 +173,6 @@ function createRequestLoanTx(opts?: {
             where: vi.fn().mockReturnValue({
               for: vi.fn().mockResolvedValue(rows),
             }),
-          };
-        }
-        if (table === reservationsTable) {
-          return {
-            where: vi.fn().mockResolvedValue([{ count: opts?.waitingResCount ?? 0 }]),
           };
         }
         if (table === loansTable) {
@@ -425,9 +411,6 @@ describe("LoanService Unit Tests", () => {
       expect(result.message).toContain("terlambat");
       expect(insertedFine.amount).toBe("2500");
       expect(insertedFine.status).toBe("paid");
-      expect(reservationService.fulfillNextReservation).toHaveBeenCalledWith(
-        "bib-1",
-      );
     });
 
     it("sukses mengembalikan buku dengan metadata verifikasi (nama petugas, ttd, berita acara)", async () => {
