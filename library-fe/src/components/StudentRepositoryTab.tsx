@@ -80,7 +80,7 @@ export default function StudentRepositoryTab() {
     advisorName1: "",
     advisorName2: "",
     studyProgramId: 1,
-    documentCategory: "THESIS" as "PROPOSAL" | "THESIS" | "REPORT",
+    documentCategory: "SKRIPSI" as "PROPOSAL" | "THESIS" | "SKRIPSI",
     chapter: "BAB_1",
     chapterTitle: "Pendahuluan"
   });
@@ -388,10 +388,10 @@ export default function StudentRepositoryTab() {
     switch (cat) {
       case "PROPOSAL":
         return "Proposal Skripsi";
+      case "SKRIPSI":
+        return "Skripsi";
       case "THESIS":
-        return "Laporan Skripsi";
-      case "REPORT":
-        return "Laporan Riset / PKL";
+        return "Tesis / Tugas Akhir";
       default:
         return cat;
     }
@@ -862,7 +862,7 @@ export default function StudentRepositoryTab() {
               </label>
               <Select
                 value={formData.documentCategory}
-                onValueChange={(val: "PROPOSAL" | "THESIS" | "REPORT") =>
+                onValueChange={(val: "PROPOSAL" | "THESIS" | "SKRIPSI") =>
                   setFormData({ ...formData, documentCategory: val })
                 }
               >
@@ -877,16 +877,16 @@ export default function StudentRepositoryTab() {
                     Proposal Skripsi / Tugas Akhir
                   </SelectItem>
                   <SelectItem
+                    value="SKRIPSI"
+                    className="text-xs sm:text-sm py-2 cursor-pointer"
+                  >
+                    Skripsi
+                  </SelectItem>
+                  <SelectItem
                     value="THESIS"
                     className="text-xs sm:text-sm py-2 cursor-pointer"
                   >
-                    Laporan Skripsi Penuh
-                  </SelectItem>
-                  <SelectItem
-                    value="REPORT"
-                    className="text-xs sm:text-sm py-2 cursor-pointer"
-                  >
-                    Laporan Praktik Kerja / Riset
+                    Tesis / Tugas Akhir
                   </SelectItem>
                 </SelectContent>
               </Select>

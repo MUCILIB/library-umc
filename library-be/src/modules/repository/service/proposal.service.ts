@@ -230,9 +230,9 @@ export class ProposalService {
 
     if (options?.category && options.category !== "Semua Kategori") {
       let cat = options.category;
-      if (cat === "Skripsi") cat = "THESIS";
+      if (cat === "Skripsi") cat = "SKRIPSI";
+      else if (cat === "Tesis") cat = "THESIS";
       else if (cat === "Proposal") cat = "PROPOSAL";
-      else if (cat === "Laporan" || cat === "Jurnal" || cat === "Tesis") cat = "REPORT";
       conditions.push(eq(repositoryProposals.documentCategory, cat));
     }
 
@@ -620,7 +620,11 @@ export class ProposalService {
       const storagePath = await storageService.save(uniqueFilename, fileBuffer);
       const fileHash = crypto.createHash("sha256").update(fileBuffer).digest("hex");
 
-      await storageService.delete(proposal.storagePath);
+      try {
+        await storageService.delete(proposal.storagePath);
+      } catch (_err) {
+        // Tolerate missing old/seed file when replacing PDF
+      }
 
       updates.storagePath = storagePath;
       updates.pageCount = pageCount;
@@ -659,7 +663,11 @@ export class ProposalService {
       throw new BadRequestError("Dokumen yang telah disetujui tidak dapat dihapus oleh mahasiswa");
     }
 
-    await storageService.delete(proposal.storagePath);
+    try {
+      await storageService.delete(proposal.storagePath);
+    } catch (_err) {
+      // Tolerate missing physical/seed file during proposal deletion
+    }
 
     await db.delete(repositoryProposals).where(eq(repositoryProposals.id, id));
     return { id };

@@ -10,7 +10,7 @@ export const createProposalSchema = z.object({
   advisorName1: z.string().min(2, "Nama dosen pembimbing 1 wajib diisi"),
   advisorName2: z.string().optional(),
   studyProgramId: z.coerce.number().int().positive("Program studi wajib dipilih"),
-  documentCategory: z.enum(["PROPOSAL", "THESIS", "REPORT"]).default("PROPOSAL"),
+  documentCategory: z.enum(["PROPOSAL", "THESIS", "SKRIPSI"]).default("PROPOSAL"),
   // Pembagian Bab Naskah Skripsi
   chapter: z.string().optional().default("FULL_TEXT"),
   chapterTitle: z.string().optional(),

@@ -397,8 +397,8 @@ export default function RepositorySection() {
               <SelectContent>
                 <SelectItem value="all" className="text-xs cursor-pointer">Semua Kategori</SelectItem>
                 <SelectItem value="PROPOSAL" className="text-xs cursor-pointer">Proposal</SelectItem>
-                <SelectItem value="THESIS" className="text-xs cursor-pointer">Skripsi / Tesis</SelectItem>
-                <SelectItem value="REPORT" className="text-xs cursor-pointer">Laporan Magang</SelectItem>
+                <SelectItem value="SKRIPSI" className="text-xs cursor-pointer">Skripsi</SelectItem>
+                <SelectItem value="THESIS" className="text-xs cursor-pointer">Tesis</SelectItem>
               </SelectContent>
             </Select>
           </div>

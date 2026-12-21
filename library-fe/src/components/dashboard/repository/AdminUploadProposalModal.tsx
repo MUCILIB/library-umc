@@ -59,7 +59,7 @@ export default function AdminUploadProposalModal({
     authorName: "",
     authorNim: "",
     studyProgramId: 1,
-    documentCategory: "THESIS" as "THESIS" | "PROPOSAL" | "REPORT",
+    documentCategory: "SKRIPSI" as "SKRIPSI" | "THESIS" | "PROPOSAL",
     chapter: "FULL_TEXT",
     chapterTitle: "Naskah Lengkap Skripsi",
     advisorName1: "",
@@ -361,7 +361,7 @@ export default function AdminUploadProposalModal({
                     onValueChange={(value) =>
                       setFormData({
                         ...formData,
-                        documentCategory: value as "THESIS" | "PROPOSAL" | "REPORT",
+                        documentCategory: value as "SKRIPSI" | "THESIS" | "PROPOSAL",
                       })
                     }
                   >
@@ -369,9 +369,9 @@ export default function AdminUploadProposalModal({
                       <SelectValue placeholder="Pilih kategori dokumen" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="THESIS">Skripsi / Tesis / Tugas Akhir</SelectItem>
+                      <SelectItem value="SKRIPSI">Skripsi</SelectItem>
+                      <SelectItem value="THESIS">Tesis / Tugas Akhir</SelectItem>
                       <SelectItem value="PROPOSAL">Proposal Penelitian Skripsi</SelectItem>
-                      <SelectItem value="REPORT">Laporan Praktik Kerja Lapangan (PKL)</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>

@@ -13,7 +13,7 @@ export interface RepositoryProposal {
   studyProgramId: number | null;
   advisorName1: string;
   advisorName2: string | null;
-  documentCategory: "PROPOSAL" | "THESIS" | "REPORT";
+  documentCategory: "PROPOSAL" | "THESIS" | "SKRIPSI";
   chapter?: string | null;
   chapterTitle?: string | null;
   status: "SUBMITTED" | "UNDER_REVIEW" | "REVISION_REQUIRED" | "APPROVED" | "ARCHIVED";
@@ -50,7 +50,7 @@ export interface CreateProposalPayload {
   advisorName1: string;
   advisorName2?: string;
   studyProgramId: number;
-  documentCategory: "PROPOSAL" | "THESIS" | "REPORT";
+  documentCategory: "PROPOSAL" | "THESIS" | "SKRIPSI";
   chapter?: string;
   chapterTitle?: string;
   // Bidang tambahan untuk input naskah oleh Admin / Pustakawan:

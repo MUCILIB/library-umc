@@ -68,14 +68,14 @@ const CHAPTER_FILTER_OPTIONS = [
 const CATEGORY_MAP: Record<string, string> = {
   THESIS: "Skripsi",
   PROPOSAL: "Proposal Skripsi / TA",
-  REPORT: "Laporan Riset / PKL",
+  SKRIPSI: "Skripsi",
 };
 
 const CATEGORY_OPTIONS = [
   { value: "ALL", label: "Semua Kategori" },
-  { value: "THESIS", label: "Skripsi" },
+  { value: "SKRIPSI", label: "Skripsi" },
+  { value: "THESIS", label: "Tesis" },
   { value: "PROPOSAL", label: "Proposal Skripsi / TA" },
-  { value: "REPORT", label: "Laporan Riset / PKL" },
 ];
 
 export default function RepositoriPage() {

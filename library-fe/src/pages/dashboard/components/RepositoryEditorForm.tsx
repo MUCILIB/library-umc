@@ -66,7 +66,7 @@ export function RepositoryEditorForm({
   const [authorName, setAuthorName] = useState("");
   const [authorNim, setAuthorNim] = useState("");
   const [studyProgramId, setStudyProgramId] = useState<number>(1);
-  const [documentCategory, setDocumentCategory] = useState<"THESIS" | "PROPOSAL" | "REPORT">("THESIS");
+  const [documentCategory, setDocumentCategory] = useState<"SKRIPSI" | "THESIS" | "PROPOSAL">("SKRIPSI");
   const [chapter, setChapter] = useState("FULL_TEXT");
   const [chapterTitle, setChapterTitle] = useState("Naskah Lengkap Skripsi");
   const [advisorName1, setAdvisorName1] = useState("");
@@ -483,14 +483,14 @@ export function RepositoryEditorForm({
                       <SelectValue placeholder="Pilih Kategori Dokumen" />
                     </SelectTrigger>
                     <SelectContent>
+                      <SelectItem value="SKRIPSI" className="cursor-pointer">
+                        Skripsi
+                      </SelectItem>
                       <SelectItem value="THESIS" className="cursor-pointer">
-                        Skripsi / Tugas Akhir (Thesis)
+                        Tesis / Tugas Akhir (Thesis)
                       </SelectItem>
                       <SelectItem value="PROPOSAL" className="cursor-pointer">
                         Proposal Skripsi
-                      </SelectItem>
-                      <SelectItem value="REPORT" className="cursor-pointer">
-                        Laporan Magang / PKL (Report)
                       </SelectItem>
                     </SelectContent>
                   </Select>
