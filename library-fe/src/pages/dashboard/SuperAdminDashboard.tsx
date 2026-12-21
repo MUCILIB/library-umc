@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router";
+import { useNavigate, useParams, useSearchParams } from "react-router";
 import {
   BarChart3,
   Book,
@@ -43,6 +43,7 @@ import GuestsSection from "@/components/dashboard/GuestsSection";
 import LoansSection from "@/components/dashboard/LoansSection";
 import ReportsSection from "@/components/dashboard/ReportsSection";
 import UsersSection from "@/components/dashboard/UsersSection";
+import UserDetailPage from "./UserDetailPage";
 import ReturnApprovalsSection from "@/components/dashboard/ReturnApprovalsSection";
 import RecommendationsSection from "@/components/dashboard/RecommendationsSection";
 import RepositorySection from "@/components/dashboard/RepositorySection";
@@ -447,6 +448,7 @@ export function DashboardSidebar({
 export default function SuperAdminDashboard() {
   const { data: session } = authClient.useSession();
   const navigate = useNavigate();
+  const { userId: routeUserId } = useParams<{ userId?: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = (searchParams.get("tab") || searchParams.get("menu")) as ActiveMenu | null;
 
@@ -465,6 +467,9 @@ export default function SuperAdminDashboard() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedBibForItem, setSelectedBibForItem] = useState<{ id: string; title: string } | null>(null);
   const [activeMenu, setActiveMenuState] = useState<ActiveMenu>(() => {
+    if (routeUserId) {
+      return "users";
+    }
     if (isMenuValid(tabParam)) {
       return tabParam;
     }
@@ -477,6 +482,10 @@ export default function SuperAdminDashboard() {
         setSelectedBibForItem(null);
       }
       setActiveMenuState(menu);
+      if (routeUserId) {
+        navigate(`/dashboard/super-admin?tab=${menu}`);
+        return;
+      }
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev);
@@ -486,14 +495,20 @@ export default function SuperAdminDashboard() {
         { replace: true }
       );
     },
-    [setSearchParams]
+    [navigate, routeUserId, setSearchParams]
   );
 
   useEffect(() => {
+    if (routeUserId) {
+      if (activeMenu !== "users") {
+        setActiveMenuState("users");
+      }
+      return;
+    }
     if (isMenuValid(tabParam) && tabParam !== activeMenu) {
       setActiveMenuState(tabParam);
     }
-  }, [tabParam, activeMenu, isMenuValid]);
+  }, [routeUserId, tabParam, activeMenu, isMenuValid]);
 
   const [isCommandOpen, setIsCommandOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => {
@@ -657,7 +672,7 @@ export default function SuperAdminDashboard() {
             </div>
           );
         }
-        return <UsersSection />;
+        return routeUserId ? <UserDetailPage embedded /> : <UsersSection />;
       case "audit":
         if (!isSuperAdmin) {
           return (

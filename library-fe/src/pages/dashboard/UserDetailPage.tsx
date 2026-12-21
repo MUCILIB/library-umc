@@ -75,7 +75,7 @@ function memberTypeLabel(type?: string | null): string {
   }
 }
 
-export default function UserDetailPage() {
+export default function UserDetailPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { userId } = useParams<{ userId: string }>();
   const { canEdit } = useRolePermissions();
   const { success, error: showErrorToast } = useToast();
@@ -238,7 +238,13 @@ export default function UserDetailPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center p-6">
+      <div
+        className={
+          embedded
+            ? "flex items-center justify-center py-16"
+            : "min-h-screen bg-background flex items-center justify-center p-6"
+        }
+      >
         <div className="flex items-center gap-2.5 text-sm text-muted-foreground">
           <Loader2 className="size-5 animate-spin text-primary" />
           <span>Memuat detail pengguna...</span>
@@ -249,8 +255,8 @@ export default function UserDetailPage() {
 
   if (error || !detail) {
     return (
-      <div className="min-h-screen bg-background p-6">
-        <div className="max-w-3xl mx-auto space-y-4">
+      <div className={embedded ? "space-y-4 py-2" : "min-h-screen bg-background p-6"}>
+        <div className={embedded ? "space-y-4" : "max-w-3xl mx-auto space-y-4"}>
           <Link
             to="/dashboard/super-admin?tab=users"
             className="inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground"
@@ -267,8 +273,14 @@ export default function UserDetailPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground py-6 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-5xl mx-auto space-y-6">
+    <div
+      className={
+        embedded
+          ? "text-foreground"
+          : "min-h-screen bg-background text-foreground py-6 px-4 sm:px-6 lg:px-8"
+      }
+    >
+      <div className={embedded ? "space-y-6" : "max-w-5xl mx-auto space-y-6"}>
         {/* Top Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
