@@ -30,9 +30,6 @@ export const itemStatusEnum = pgEnum("item_status", [
 export const loansStatusEnum = pgEnum("loans_status", [
   "pending", "approved", "returned", "extended", "rejected"
 ]);
-export const reservationsStatusEnum = pgEnum("reservations_status", [
-  "waiting", "fulfilled", "canceled"
-]);
 export const finesStatusEnum = pgEnum("fines_status", ["paid", "unpaid"]);
 export const logsStatusEnum = pgEnum("logs_status", [
   "create", "update", "delete", "approve", "blacklist", "failed_login", "rate_limited"
@@ -443,7 +440,7 @@ export const items = pgTable("items", {
 }));
 
 // ==========================================
-// 7. LOANS, RESERVATIONS, FINES
+// 7. LOANS & FINES
 // ==========================================
 
 export const loans = pgTable("loans", {
@@ -478,16 +475,6 @@ export const loans = pgTable("loans", {
     .on(table.itemId)
     .where(sql`${table.status} IN ('pending', 'approved', 'extended') AND ${table.deletedAt} IS NULL`)
 }));
-
-export const reservations = pgTable("reservations", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  memberId: uuid("member_id").notNull().references(() => members.id),
-  bibliographyId: uuid("bibliography_id").notNull().references(() => bibliographies.id),
-  status: reservationsStatusEnum("status").notNull(),
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
-  deletedAt: timestamp("deleted_at")
-});
 
 export const returnRequests = pgTable("return_requests", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -741,11 +728,6 @@ export const loanRelations = relations(loans, ({ one, many }) => ({
   item: one(items, { fields: [loans.itemId], references: [items.id] }),
   authApproved: one(Users, { fields: [loans.approvedBy], references: [Users.id] }),
   returnRequests: many(returnRequests)
-}));
-
-export const reservationRelations = relations(reservations, ({ one }) => ({
-  member: one(members, { fields: [reservations.memberId], references: [members.id] }),
-  bibliography: one(bibliographies, { fields: [reservations.bibliographyId], references: [bibliographies.id] })
 }));
 
 export const returnRequestRelations = relations(returnRequests, ({ one }) => ({

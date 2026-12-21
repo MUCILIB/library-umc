@@ -5,7 +5,7 @@ import {
   collectionTypes, authors, subjects, bibliographies, bibliographyAuthors,
   bibliographySubjects, bibliographyFaculties, bibliographyStudyPrograms,
   bibliographyViews, bookmarks, items, faculties, studyPrograms,
-  loans, returnRequests, fines, transactions, reservations,
+  loans, returnRequests, fines, transactions,
   acquisitions, recommendations, logs, news,
   repositoryProposals, repositoryDocumentPageRules, proposalReviewLogs
 } from "./schema";
@@ -545,16 +545,6 @@ async function seedEndToEndDashboardData(ctx: {
       sql`UPDATE bibliographies SET stock = (SELECT count(*) FROM items WHERE items.bibliography_id = bibliographies.id AND items.status = 'available' AND items.deleted_at IS NULL) WHERE deleted_at IS NULL`
     );
     console.log("Seeded connected E2E loans, fines, and transactions");
-  }
-
-  const existingReservations = await db.query.reservations.findMany({ limit: 1 });
-  if (existingReservations.length === 0 && activeItems.length >= 1 && ctx.lecturerMemberId) {
-    await db.insert(reservations).values({
-      memberId: ctx.lecturerMemberId,
-      bibliographyId: activeItems[0].bibliographyId,
-      status: "waiting",
-    });
-    console.log("Seeded sample reservation");
   }
 
   const existingGuests = await db.query.guestLogs.findMany({ limit: 1 });
